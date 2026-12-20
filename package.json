@@ -1,0 +1,12 @@
+{
+  "name": "exampleai-kefu-station",
+  "version": "1.0.0",
+  "private": true,
+  "description": "示例AI 智能客服站 — 零第三方依赖的 Node.js AI 客服系统",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "check": "node --check src/server.mjs && node --check src/kb-api.mjs && node --check src/kb-gap.mjs"
+  }
+}

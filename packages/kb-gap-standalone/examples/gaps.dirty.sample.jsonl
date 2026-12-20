@@ -1,0 +1,2 @@
+{"t":"2026-01-01T09:00:00.000Z","gkey":"d4e5f6a1b2c3","sid":"user-abc","turn":2,"q":"可以加我 QQ 12345678 吗？电话 13800138000，邮箱 demo@example.com","a":"这个我没把握，可以发截图看看。","score":0.2,"topTitle":"联系","reason":"model","ip":"192.168.1.9","did":"dev-1"}
+{"t":"2026-01-02T10:30:00.000Z","gkey":"e5f6a1b2c3d4","sid":"user-def","turn":1,"q":"文档在 https://example.com/private/abc?token=x 这里，密钥 sk-demo-not-a-real-key","a":"这个不确定。","score":0.1,"topTitle":"文档","reason":"model","ip":"10.0.0.5","did":"dev-2"}

@@ -1,0 +1,1256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>后台 · 对话记录</title>
+<meta name="robots" content="noindex,nofollow" />
+<style>
+  :root{
+    --bg:#eef0f5; --panel:#fff; --ink:#14161a; --sub:#6b7280; --line:#e2e5ee;
+    --brand:#4f5bd5; --soft:#f5f6fa; --bad:#d93b30;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  button,input,textarea{font:inherit}
+
+  /* 登录 */
+  #login{min-height:100dvh;display:grid;place-items:center;padding:20px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px 24px;width:340px;
+    box-shadow:0 18px 40px rgba(20,22,26,.08)}
+  .card h1{font-size:17px;margin:0 0 4px}
+  .card p{color:var(--sub);font-size:12.5px;margin:0 0 18px}
+  .card input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;outline:none;background:#fbfbfd}
+  .card input:focus{border-color:#c2c9f0;background:#fff}
+  .card button{width:100%;margin-top:10px;padding:11px;border:none;border-radius:10px;background:var(--brand);
+    color:#fff;font-weight:600;cursor:pointer}
+  .card button:disabled{opacity:.5}
+  .err{color:var(--bad);font-size:12.5px;min-height:18px;margin-top:8px}
+
+  /* 主界面：左列表 + 右详情 */
+  #app{display:none;grid-template-columns:360px minmax(0,1fr);grid-template-rows:56px 1fr;height:100dvh}
+  #app.on{display:grid}
+  header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 18px;background:#fff;border-bottom:1px solid var(--line)}
+  header .t{font-weight:700;white-space:nowrap}
+  header .s{font-size:12px;color:var(--sub)}
+  header .sp{flex:1}
+  .btn{font-size:12.5px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;white-space:nowrap}
+  .btn:hover{background:var(--soft)}
+  a.btn{color:var(--ink);text-decoration:none;display:inline-flex;align-items:center}
+  @media (max-width:900px){
+    header{gap:8px;padding:0 10px}
+    header .s{display:none}
+    .btn{padding:5px 8px;font-size:12px}
+  }
+
+  aside{background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+  .side-top{padding:10px 10px 6px;border-bottom:1px solid var(--line)}
+  .side-top input{width:100%;padding:8px 11px;border:1px solid var(--line);border-radius:9px;outline:none;background:var(--soft)}
+  .side-top input:focus{background:#fff;border-color:#c2c9f0}
+  .days{display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px 6px}
+  .day{border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 10px;font-size:12px;color:var(--sub);cursor:pointer}
+  .day.on{background:var(--brand);border-color:var(--brand);color:#fff}
+
+  .listwrap{flex:1;display:grid;grid-template-columns:1fr 46px;overflow:hidden}
+  .users{overflow-y:auto}
+  .dhead{position:sticky;top:0;z-index:2;background:#f5f6fc;border-bottom:1px solid var(--line);
+    padding:6px 12px;font-size:12px;color:#4b5563;font-weight:600;display:flex;justify-content:space-between}
+  .dhead span:last-child{font-weight:400;color:var(--sub)}
+  .u{display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid #f1f2f7;cursor:pointer;align-items:flex-start}
+  .u:hover{background:#f7f8ff}
+  .u.on{background:#eef1fd}
+  /* 有新消息/新对话的用户：左边橙色条 + 暖底 + 「新」标，扫一眼就知道该看谁 */
+  .u.unread{background:#fffaef;border-left:3px solid #f0a92b;padding-left:9px}
+  .u.unread:hover{background:#fff5df}
+  .u.unread .tt{font-weight:600}
+  .u.on.unread{background:#fff2d6}
+  .newtag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:5px;background:#f0a92b;color:#fff;
+    font-size:10px;line-height:16px;font-weight:600;vertical-align:1px}
+  .qqtag{color:#1a7f37!important;background:#eaf7ee;border:1px solid #bfe6c8;border-radius:999px;padding:0 6px}
+  .anontag{color:#6b7280!important;background:#f3f4f9;border:1px solid var(--line);border-radius:999px;padding:0 6px}
+  #newBadge{background:#d93b30;color:#fff;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+  #newBadge[hidden]{display:none}
+  #leadN{font-weight:600}
+  #leadN:empty{display:none}
+  .idchip.qqchip{color:#1a7f37;border-color:#bfe6c8;background:#eaf7ee}
+  .idchip.anonchip{color:#6b7280;border-color:var(--line);background:#f3f4f9}
+  .lead{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:#fff}
+  .lead-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .qqnum{font-family:ui-monospace,Consolas,monospace;font-size:14px;color:#1a7f37}
+  .lead-time{font-size:11.5px;color:var(--sub)}
+  .lead-top .sp{flex:1}
+  .lead-q{font-size:13px;margin-top:5px;color:var(--ink);word-break:break-all}
+  .lead-q.muted{color:#9aa1ad}
+  .lead-meta{font-size:11px;color:#9aa1ad;margin-top:3px}
+  /* QQ 线索的状态：客服加没加上 / 是不是假号 */
+  .leadbadge{font-size:10.5px;line-height:17px;padding:0 7px;border-radius:999px;font-weight:600;white-space:nowrap}
+  .leadbadge.pending{background:#f1f3f8;color:#6b7280}
+  .leadbadge.ok{background:#e7f7ee;color:#1a7f37;border:1px solid #bfe6c8}
+  .leadbadge.bad{background:#fdeceb;color:#c0392b;border:1px solid #f3c2c2}
+  .lead.bad{background:#fffafa;border-color:#f3d6d4}
+  .btn.st-ok{color:#1a7f37;border-color:#bfe6c8}
+  .btn.st-ok:hover{background:#eefaf3}
+  .btn.st-bad{color:#c0392b;border-color:#f3c2c2}
+  .btn.st-bad:hover{background:#fdf1f0}
+  #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(8px);background:#14161a;color:#fff;
+    padding:8px 16px;border-radius:999px;font-size:12.5px;opacity:0;pointer-events:none;transition:.2s;z-index:99}
+  #toast.on{opacity:.94;transform:translateX(-50%) translateY(0)}
+  /* 静默刷新到新消息时的提示：不自动跳，点它才拉进来。
+     右下角已经被「真人接管」悬浮按钮占了，这条往上让一格 */
+  #pendingBtn{position:fixed;right:24px;bottom:84px;z-index:80;border:none;border-radius:999px;
+    padding:11px 18px;background:#f0a92b;color:#fff;font:600 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    cursor:pointer;box-shadow:0 10px 26px rgba(240,169,43,.38);max-width:calc(100vw - 40px)}
+  #pendingBtn:hover{background:#e59a1a}
+  #pendingBtn[hidden]{display:none}
+  #pendingBtn::before{content:"●";margin-right:6px;font-size:10px;vertical-align:1px}
+  .ava{width:32px;height:32px;flex:0 0 32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:600}
+  .u .tt{font-size:13.5px;line-height:1.35;word-break:break-all}
+  .u .mm{font-size:11.5px;color:var(--sub);margin-top:2px}
+  .u .ids{display:flex;gap:8px;margin-top:1px;flex-wrap:wrap;row-gap:2px}
+  /* 按人聚合：同一个 QQ 的多段会话收在一个人名下（表头可收起），成员行缩进 */
+  .phead{display:flex;align-items:center;gap:6px;padding:7px 12px;background:#f3f5ff;border-bottom:1px solid #e3e7fb;
+    font-size:12px;color:#3b47b8;cursor:pointer;user-select:none}
+  .phead:hover{background:#e9edff}
+  .phead b{font-weight:600}
+  .phead .caret{width:10px;display:inline-block}
+  .phead .sp{flex:1}
+  .u.in-grp{padding-left:26px}
+  .u.in-grp .ava{width:26px;height:26px;flex:0 0 26px;font-size:11px;border-radius:8px}
+  .mono{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#9aa1ad}
+  .rail{overflow-y:auto;background:#fbfbfe;border-left:1px solid var(--line);padding:6px 0}
+  .rail b{display:block;font-size:10px;font-weight:500;color:#b6bccb;text-align:center;padding:7px 0 2px}
+  .rail .tk{display:block;width:calc(100% - 12px);margin:0 6px;background:none;border:0;font:11px/1.5 ui-monospace,Consolas,monospace;
+    color:#8b93a1;text-align:center;padding:2px 0;border-radius:6px;cursor:pointer}
+  .rail .tk:hover{background:#eef1ff;color:var(--brand)}
+  .rail .tk.on{background:#e3e8ff;color:var(--brand);font-weight:600}
+
+  main{overflow-y:auto;padding:16px 20px 60px;min-width:0}
+  .who{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+  .who .ava{width:40px;height:40px;flex:0 0 40px;font-size:16px}
+  .who .n{font-weight:600;font-size:15px}
+  .who .s{font-size:12px;color:var(--sub);margin-top:2px}
+  .idrow{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+  .idchip{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#4b5563;background:#f3f4f9;border:1px solid var(--line);
+    border-radius:999px;padding:2px 9px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+  .idchip:hover{border-color:#c2c9f0;color:var(--brand)}
+  .idchip.copied{background:#eaf7ee;border-color:#bfe6c8;color:#1a7f37}
+
+  .msg{display:flex;gap:10px;margin:12px 0}
+  .msg .role{font-size:11px;color:var(--sub);width:26px;flex:0 0 26px;padding-top:5px;text-align:center}
+  .bubble{max-width:900px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 13px;white-space:pre-wrap;word-break:break-word}
+  .msg.me .bubble{background:#eef1ff;border-color:#dfe3ff}
+  .bubble img{display:block;max-width:340px;width:100%;margin:8px 0 2px;border-radius:8px;border:1px solid var(--line);background:#fff}
+  /* 客户截图：点一下才加载（省流量）；旁边带 AI 的识图总结 */
+  .shotbtn{font-size:12px;padding:7px 12px;border:1px dashed #c2c9f0;border-radius:9px;background:#fbfbff;color:#4f5bd5;cursor:pointer;margin:8px 0 2px}
+  .shotbtn:hover{background:#eef1ff}
+  .shotdead{display:inline-block;font-size:12px;color:#9aa1ad;border:1px dashed var(--line);border-radius:9px;padding:7px 12px;margin:8px 0 2px}
+  .imgdesc{margin:8px 0 2px;padding:8px 11px;border-radius:9px;background:#f5f7ff;border:1px solid #dfe3ff;font-size:12.5px;line-height:1.6;white-space:normal}
+  .imgdesc b{color:#4f5bd5}
+  .imgdesc i{display:block;font-style:normal;font-size:11.5px;color:#9aa1ad;margin-top:3px}
+  /* 详情里的「同一个人的其他会话」 */
+  .person .ptitle{font-size:13px;font-weight:600;margin-bottom:2px}
+  .person .psub{font-size:11.5px;color:var(--sub)}
+  .pitem{border-top:1px solid #eef0f5;padding:8px 0}
+  .pmeta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--sub)}
+  .pmeta .sp{flex:1}
+  .pitem details{margin-top:6px}
+  .pitem summary{cursor:pointer;font-size:12px;color:var(--brand)}
+  .pmsg{font-size:12.5px;line-height:1.6;margin-top:5px;padding:6px 9px;border-radius:8px;background:var(--soft);white-space:pre-wrap;word-break:break-word}
+  .pmsg.me{background:#eef1ff}
+  .pmsg.human{background:#eafaf0}
+  .pmsg .prole{display:inline-block;font-size:10.5px;color:var(--sub);margin-right:6px}
+  /* 详情里的「AI 记忆」：画像 + 最近几轮 + 清空按钮 */
+  .memory .mhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-bottom:6px}
+  .memory .mhead .sp{flex:1}
+  .memory .mline{font-size:12.5px;line-height:1.7;color:var(--ink)}
+  .memory details{margin-top:6px}
+  .memory summary{cursor:pointer;font-size:12px;color:var(--brand)}
+  .bfoot{font-size:11px;color:#9aa1ad;margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;white-space:normal}
+  .opt{border:1px solid var(--line);border-radius:999px;padding:1px 8px;background:#fbfbfd}
+  .empty{color:var(--sub);text-align:center;padding:60px 0}
+  .cardbox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+  .cardbox code{background:#f3f4f9;padding:1px 5px;border-radius:5px;font-size:12px}
+
+  /* ---------- 真人客服接管 ---------- */
+  .tk-tag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:5px;background:#16a34a;color:#fff;
+    font-size:10px;line-height:16px;font-weight:600;vertical-align:1px}
+  .nr-tag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:5px;background:#d93b30;color:#fff;
+    font-size:10px;line-height:16px;font-weight:600;vertical-align:1px}
+  .u.live{background:#f1fbf5;border-left:3px solid #16a34a;padding-left:9px}
+  .u.live:hover{background:#e9f8f0}
+  .u.on.live{background:#e3f7ec}
+  .who .sp{flex:1}
+  .btn.take{background:#0f7a4d;border-color:#0f7a4d;color:#fff}
+  .btn.take:hover{background:#0b6340}
+  .tklive{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#0b6340;background:#e9f9f0;
+    border:1px solid #bfe6c8;border-radius:999px;padding:2px 10px;white-space:nowrap}
+  .tklive i{width:6px;height:6px;border-radius:50%;background:#16a34a;display:inline-block;animation:tkp 1.4s infinite}
+  .tkidle{font-size:12px;color:#6b7280;background:#f5f6fa;border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;white-space:nowrap}
+  @keyframes tkp{50%{opacity:.3}}
+  .msg.human .bubble{background:#eafaf0;border-color:#bfe6c8}
+  .msg.human .role{color:#0f7a4d;font-weight:600}
+  .waitline{margin:-4px 0 12px 36px;font-size:11.5px;color:#b45309}
+  #agentBar{position:sticky;bottom:0;z-index:5;margin:16px 0 0;background:#fff;border:1px solid #bfe6c8;
+    border-radius:14px;padding:10px 12px;box-shadow:0 -8px 20px rgba(16,122,77,.10)}
+  #agentBar .ab-top{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#4b5563;margin-bottom:8px;flex-wrap:wrap}
+  #agentBar .ab-top .sp{flex:1}
+  #agentBar textarea{width:100%;resize:vertical;min-height:54px;max-height:220px;padding:9px 11px;
+    border:1px solid var(--line);border-radius:10px;outline:none;background:#fbfbfd}
+  #agentBar textarea:focus{background:#fff;border-color:#8fd3ac}
+  #agentBar .ab-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+  #agentBar .ab-row .hint{font-size:11.5px;color:#9aa1ad;flex:1}
+  #agentBar .ab-row button{flex:none;padding:9px 18px;border-radius:10px;border:none;background:#0f7a4d;
+    color:#fff;font-weight:600;cursor:pointer}
+  #agentBar .ab-row button:disabled{opacity:.5;cursor:default}
+
+  /* 右下角常驻的「真人接管」：固定在视口右下角，对话滚到哪儿都点得到 */
+  #fab{
+    position:fixed;right:22px;bottom:22px;z-index:40;
+    display:inline-flex;align-items:center;gap:7px;
+    padding:12px 18px;border-radius:999px;border:1px solid #0f7a4d;
+    background:#0f7a4d;color:#fff;font-size:13.5px;font-weight:600;cursor:pointer;
+    box-shadow:0 8px 22px rgba(15,122,77,.34);
+    transition:bottom .12s ease, background .15s ease;
+  }
+  #fab[hidden]{display:none}
+  #fab:hover{background:#0b6340}
+  #fab:active{transform:scale(.98)}
+  #fab.off{background:#fff;color:#0b6340;border-color:#bfe6c8;box-shadow:0 6px 18px rgba(20,22,26,.12)}
+  #fab.off:hover{background:#f1fbf5}
+  #fab .dot{width:7px;height:7px;border-radius:50%;background:#16a34a;animation:tkp 1.4s infinite}
+  #fab[disabled]{background:#e8eaf0;border-color:#d8dbe4;color:#8a8f9c;cursor:not-allowed;box-shadow:none}
+  @media (max-width:640px){#fab{right:12px;bottom:12px;padding:11px 15px;font-size:13px}}
+</style>
+</head>
+<body>
+
+<!-- 登录 -->
+<div id="login">
+  <form class="card" id="loginForm">
+    <h1>后台 · 对话记录</h1>
+    <p>密码 + 动态码两步验证。动态码双击本机「动态码.bat」生成，或用手机验证器。</p>
+    <input id="pw" type="password" placeholder="后台密码" autocomplete="current-password" />
+    <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="动态码（6 位 · 30 秒一换）" style="letter-spacing:5px;font-size:17px;text-align:center" />
+    <button id="loginBtn" type="submit">登录</button>
+    <div class="err" id="err"></div>
+  </form>
+</div>
+
+<!-- 主界面 -->
+<div id="app">
+  <header>
+    <span class="t">对话记录 · 按用户</span>
+    <span class="s" id="stat"></span>
+    <span id="newBadge" hidden></span>
+    <span class="sp"></span>
+    <button class="btn" id="leadsBtn">QQ 线索 <span id="leadN"></span></button>
+    <button class="btn" id="auditBtn">审计（注入尝试）</button>
+    <button class="btn" id="reload">刷新</button>
+    <button class="btn" id="logout">退出</button>
+  </header>
+  <aside>
+    <div class="side-top"><input id="search" placeholder="搜 QQ / 用户 ID / 首问 / 回答…" /></div>
+    <div class="days" id="days"></div>
+    <div class="listwrap">
+      <div class="users" id="users"></div>
+      <div class="rail" id="rail"></div>
+    </div>
+  </aside>
+  <main id="main">
+    <div class="empty" id="placeholder">← 左边点一个对话，直接跳到最新一条（刷新也是）</div>
+  </main>
+  <button id="pendingBtn" type="button" hidden>有新消息 · 点击刷新</button>
+</div>
+
+<!-- 右下角常驻：真人接管 / 交还 AI（固定悬浮，滚到哪儿都在） -->
+<button id="fab" type="button" hidden>👤 真人接管</button>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let DAYS = [], CUR = 'all', THREADS = [], CUR_KEY = null, KW = '';
+let STAT_BASE = '', POLL_TIMER = null, POLL_BUSY = false, POLL_GEN = 0, QQLIST = [], LEAD_TOTAL = 0;
+let PENDING = null, PENDING_TOASTED = false, OPEN_SEQ = 0, TK_DRAFT = '';
+
+/* ---------- 已读状态：哪个用户的对话看到哪一轮，存在本机 ---------- */
+const READ_KEY = 'exampleai_admin_read_v1';
+const READ = (() => { try { return JSON.parse(localStorage.getItem(READ_KEY) || '{}') || {}; } catch { return {}; } })();
+let HAS_READ = (() => { try { return localStorage.getItem(READ_KEY) !== null; } catch { return false; } })();
+const unread = (th) => (Date.parse(th.lastT) || 0) > (READ[th.key] || 0);
+function saveRead() { try { localStorage.setItem(READ_KEY, JSON.stringify(READ)); } catch {} }
+function markRead(th) {
+  if (!th || !th.key) return;
+  const t = Date.parse(th.lastT) || Date.now();
+  if (t > (READ[th.key] || 0)) { READ[th.key] = t; saveRead(); }
+}
+// 第一次打开新版后台：把现有对话当已读（从今往后新来的才标「新」），免得四百条全亮
+function seedReadIfFirst() {
+  if (HAS_READ) return;
+  THREADS.forEach((th) => { READ[th.key] = Date.parse(th.lastT) || 0; });
+  HAS_READ = true;
+  saveRead();
+}
+
+let toastTimer = null;
+function toast(msg) {
+  let el = document.getElementById('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 2600);
+}
+
+/* 用户一动手（滚轮 / 触摸 / 点击 / 键盘）就停止自动贴底，不跟用户抢滚动 */
+const MAIN_EL = document.getElementById('main');
+['wheel', 'touchmove', 'mousedown', 'keydown'].forEach((ev) => {
+  MAIN_EL.addEventListener(ev, () => { MAIN_EL._autoFollow = false; }, { passive: true });
+});
+
+/* 截图 404（超过保留期）：换成一句提示，别留个破图标 */
+MAIN_EL.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!img || img.tagName !== 'IMG') return;
+  const a = img.closest && img.closest('[data-shot-f]');
+  if (!a) return;
+  SHOT_DEAD.add(a.dataset.shotF);
+  const tip = document.createElement('span');
+  tip.className = 'shotdead';
+  tip.textContent = '这张截图已经过期（服务器只留 48 小时）';
+  a.replaceWith(tip);
+}, true);
+
+
+async function api(path, opt) {
+  const r = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opt));
+  let j = {};
+  try { j = await r.json(); } catch {}
+  return { status: r.status, body: j };
+}
+
+/* 列表接口只拿摘要（大约几十分之一大小）；内容没动时服务器回 {unchanged:true}，几十字节 */
+let LIST_REV = '';
+async function fetchList(opt = {}) {
+  const q = '/api/admin/threads?mode=list' + (!opt.force && LIST_REV ? '&rev=' + encodeURIComponent(LIST_REV) : '');
+  const r = await api(q);
+  if (r.status === 401) { location.reload(); return r; }
+  if (r.status === 200) {
+    if (r.body.rev) LIST_REV = r.body.rev;
+    if (r.body.unchanged) return { status: 304, body: r.body };
+  }
+  return r;
+}
+
+/* 某一条会话的正文：点开时才拉，不再整包重传 */
+async function ensureDetail(th, opt = {}) {
+  if (!th) return false;
+  if (!opt.force && th.msgs && th.msgs.length) return true;
+  if (!opt.force && !th.turns) { th.msgs = th.msgs || []; return true; }
+  const r = await api('/api/admin/thread?key=' + encodeURIComponent(th.key));
+  if (r.status === 401) { location.reload(); return false; }
+  if (r.status !== 200) { toast(r.body.error || '这条对话读不出来'); return false; }
+  const cur = THREADS.find((t) => t.key === th.key) || th;
+  cur.msgs = r.body.msgs || [];
+  cur.turns = cur.msgs.length;
+  if (r.body.takeover !== undefined) cur.takeover = r.body.takeover;
+  return true;
+}
+const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/* ---------- markdown（回答里 **加粗**、链接、/shots 配图 都要能显示） ---------- */
+function md(text) {
+  let s = esc(text);
+  s = s.replace(/!\[([^\]]*)\]\((\/shots\/[^)\s]+)\)/g, (m, alt, src) => '<img src="' + src + '" alt="' + alt + '" loading="lazy">');
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, href) => {
+    const h = href.replace(/&amp;/g, '&');
+    if (!/^(https?:\/\/|\/)/.test(h)) return t;
+    return '<a href="' + h + '" target="_blank" rel="noopener noreferrer">' + t + '</a>';
+  });
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+  return s;
+}
+function pickOpts(a) {
+  const m = String(a || '').match(/\[\[选\]\]([^\n]*)/);
+  return m ? m[1].split('|').map((x) => x.trim()).filter(Boolean) : [];
+}
+function colorOf(str) {
+  let h = 0;
+  for (const ch of String(str || '')) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return 'hsl(' + h + ',58%,55%)';
+}
+const initial = (t) => { const m = String(t || '?').match(/[\u4e00-\u9fa5A-Za-z0-9]/); return m ? m[0].toUpperCase() : '?'; };
+const pad = (n) => (n < 10 ? '0' + n : '' + n);
+const dayOf = (iso) => { const d = new Date(iso); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const hourOf = (iso) => pad(new Date(iso).getHours());
+const fmt = (iso) => { if (!iso) return ''; const d = new Date(iso); return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const hm = (iso) => fmt(iso).slice(-5);
+
+/* ---------- 登录 ---------- */
+$('#loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pw = $('#pw').value.trim();
+  const code = ($('#code').value || '').trim();
+  if (!pw) return;
+  if (!code) { $('#err').textContent = '请填 6 位动态码'; return; }
+  $('#loginBtn').disabled = true;
+  $('#err').textContent = '';
+  const r = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: pw, code }) });
+  $('#loginBtn').disabled = false;
+  if (r.status === 200) { $('#pw').value = ''; $('#code').value = ''; enter(); }
+  else $('#err').textContent = r.body.error || '登录失败';
+});
+
+async function enter() {
+  $('#login').style.display = 'none';
+  $('#app').classList.add('on');
+  $('#main').dataset.view = 'thread';
+  clearPending();
+  await loadDays();
+  await loadThreads({ autoOpen: true }); // 一进来就落到最新的对话，不用再从头翻
+  startPoll();
+}
+
+$('#logout').onclick = async () => {
+  await api('/api/admin/logout', { method: 'POST' });
+  location.reload();
+};
+$('#reload').onclick = refreshNow; // 页内刷新：拉最新 + 当前对话跳到最新一条
+
+/* ---------- 日期 ---------- */
+async function loadDays() {
+  const r = await api('/api/admin/days');
+  if (r.status === 401) { location.reload(); return; }
+  DAYS = r.body.days || [];
+  const total = DAYS.reduce((n, d) => n + d.count, 0);
+  STAT_BASE = '共 ' + DAYS.length + ' 天 / ' + total + ' 条 · 保留 ' + (r.body.keepDays || 30) + ' 天';
+  $('#days').innerHTML = '<button class="day' + (CUR === 'all' ? ' on' : '') + '" data-d="all">全部</button>' +
+    DAYS.map((d) => '<button class="day' + (CUR === d.date ? ' on' : '') + '" data-d="' + d.date + '">' + d.date.slice(5) + '<span> ' + d.count + '</span></button>').join('');
+  document.querySelectorAll('.day').forEach((b) => {
+    b.onclick = () => setDay(b.dataset.d);
+  });
+  renderStat();
+}
+
+/* 切日期：列表本地过滤即可，不用再请求一次；顺手打开这天最新的对话 */
+function setDay(d) {
+  CUR = d;
+  loadDays();
+  renderList();
+  const first = filtered()[0];
+  if (first) openThreadFresh(first.key);
+}
+
+/* 顶栏统计：总数 + QQ 线索 + 新对话 */
+function renderStat() {
+  const leads = LEAD_TOTAL || THREADS.filter((t) => t.qq).length;
+  $('#stat').textContent = STAT_BASE + (leads ? ' · QQ 线索 ' + leads : '');
+  const n = THREADS.filter(unread).length;
+  const badge = $('#newBadge');
+  badge.hidden = !n;
+  badge.textContent = n + ' 个新对话';
+  $('#leadN').textContent = leads || '';
+}
+
+/* ---------- 聚合列表 ---------- */
+/* 服务端现在只给摘要，消息正文按需拉：列表合并时保留已缓存的正文，
+   但这条对话有新消息（lastT / 轮数变了）就把旧正文丢掉，等点开再拉新的 */
+function applyThreads(body) {
+  const old = new Map(THREADS.map((t) => [t.key, t]));
+  THREADS = (body.threads || []).map((t) => {
+    const p = old.get(t.key);
+    const keep = p && p.msgs && p.msgs.length && p.lastT === t.lastT && p.turns === t.turns ? p.msgs : [];
+    return Object.assign({}, t, { msgs: keep });
+  });
+  QQLIST = body.contacts || [];
+  LEAD_TOTAL = Number(body.leadTotal || 0) || 0;
+  seedReadIfFirst();
+  renderList();
+  renderStat();
+}
+
+async function loadThreads(opt = {}) {
+  const r = await fetchList({ force: true });
+  if (r.status === 401) { location.reload(); return; }
+  if (r.status !== 200) { toast('列表读不出来，点右上角刷新重试'); return; }
+  applyThreads(r.body);
+  if (opt.autoOpen) {
+    const first = filtered()[0]; // 服务端已按最后活跃时间倒序，第一条就是最新的
+    if (first) await openThread(first.key, { bottom: true });
+  } else if (CUR_KEY && !THREADS.some((t) => t.key === CUR_KEY)) {
+    CUR_KEY = null;
+  }
+}
+
+/* 点对话：先拉一次最新列表，再只拉这一条的正文，打开并停在最新一条 */
+async function openThreadFresh(key) {
+  const seq = ++OPEN_SEQ;
+  try {
+    const r = await fetchList({ force: true });
+    if (seq !== OPEN_SEQ) return;
+    if (r.status === 401) { location.reload(); return; }
+    if (r.status !== 200) throw new Error('list');
+    applyThreads(r.body);
+    clearPending();
+  } catch { /* 网络抖一下就用列表里现有的 */ }
+  if (seq !== OPEN_SEQ) return;
+  const th = THREADS.find((t) => t.key === key);
+  if (!th) { toast('这条对话已经不在了（可能超过 30 天）'); return; }
+  await openThread(key, { bottom: true });
+}
+
+/* 手动刷新：拉最新，保持当前打开的对话，并跳到它的最新一条 */
+async function refreshNow() {
+  const view = $('#main').dataset.view;
+  try {
+    const r = await fetchList({ force: true });
+    if (r.status === 401) { location.reload(); return; }
+    if (r.status !== 200) throw new Error('list');
+    applyThreads(r.body);
+    clearPending();
+  } catch {
+    toast('刷新失败，稍后再试');
+    return;
+  }
+  if (view === 'leads') { $('#leadsBtn').click(); toast('已刷新'); return; }
+  if (view === 'audit') { toast('已刷新'); return; }
+  const th = CUR_KEY && THREADS.find((t) => t.key === CUR_KEY);
+  if (th) {
+    await openThread(th.key, { bottom: true });
+  } else {
+    const first = filtered()[0];
+    if (first) await openThread(first.key, { bottom: true });
+    else { CUR_KEY = null; $('#main').innerHTML = '<div class="empty">最近 30 天还没有对话</div>'; }
+  }
+  toast('已刷新到最新');
+}
+
+/* 静默刷新发现新消息：不自动跳，只提示；点提示才拉进来 */
+function showPending(changed, leadChanged) {
+  const btn = $('#pendingBtn');
+  btn.hidden = false;
+  btn.textContent = changed
+    ? '有 ' + changed + ' 个对话有新消息 · 点击刷新'
+    : '有新用户留了 QQ · 点击刷新';
+  if (!PENDING_TOASTED) {
+    toast(changed ? '有新消息，点右下角刷新' : '有新用户留了 QQ');
+    PENDING_TOASTED = true;
+  }
+}
+
+function clearPending() {
+  PENDING = null;
+  PENDING_TOASTED = false;
+  const btn = $('#pendingBtn');
+  if (btn) btn.hidden = true;
+}
+
+function applyPending() {
+  if (!PENDING) return;
+  const body = PENDING.body;
+  const view = $('#main').dataset.view;
+  applyThreads(body);
+  clearPending();
+  if (view === 'leads') { $('#leadsBtn').click(); toast('已刷新'); return; }
+  if (view === 'audit') { toast('已刷新'); return; }
+  const th = CUR_KEY && THREADS.find((t) => t.key === CUR_KEY);
+  if (th) openThread(th.key, { bottom: true });
+  else {
+    const first = filtered()[0];
+    if (first) openThread(first.key, { bottom: true });
+  }
+  toast('已刷新到最新');
+}
+
+/* 对比：有多少条对话多了新消息（含新对话）；AI 补了识图描述也算「有更新」 */
+function diffThreads(next) {
+  const sig = (t) => String(t.lastT || '') + '|' + String(t.imgdescAt || '');
+  const prev = new Map(THREADS.map((t) => [t.key, sig(t)]));
+  let changed = 0;
+  for (const th of next) {
+    const old = prev.get(th.key);
+    if (old === undefined || old !== sig(th)) changed++;
+  }
+  if (next.length !== THREADS.length) changed = Math.max(changed, 1);
+  return changed;
+}
+
+/* 打开某个用户：标记已读 + 渲染详情；bottom=true 时直接停在最新一条消息。
+   列表里只有摘要，所以这里先把这条的正文拉下来（已缓存就不拉）。 */
+async function openThread(key, opt = {}) {
+  const th = THREADS.find((x) => x.key === key);
+  if (!th) return;
+  CUR_KEY = key;
+  markRead(th);
+  renderList();
+  if (!(th.msgs && th.msgs.length) && th.turns > 0) {
+    const ok = await ensureDetail(th);
+    if (!ok) return;
+    renderList(); // 拉完正文轮数可能变了，列表同步一下
+  }
+  // 留了 QQ：按需把这个人的其他会话（最近几轮）和 AI 记忆拉下来（点开才拉，列表里不带）
+  if (th.qq) await ensurePerson(th.qq);
+  renderDetail({ bottom: opt.bottom !== false }); // 点开默认停在最新一条
+  renderStat();
+  $('#main').dataset.view = 'thread';
+  renderFab();
+  // 选中的人可能在列表下面（比如从「QQ 线索」点进来），滚到看得见
+  const row = Array.from(document.querySelectorAll('.u')).find((el) => el.dataset.k === key);
+  if (row) {
+    const list = $('#users');
+    const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+    if (top < list.scrollTop || top > list.scrollTop + list.clientHeight - 80) list.scrollTop = Math.max(0, top - 8);
+  }
+  // 打开的对话可能在接管中，必须立刻切到 2 秒节奏，不能等原来那 15 秒的闹钟
+  startPoll();
+}
+
+/* 15 秒静默刷新：只查不应用；有新消息就亮起提示按钮，等用户手动刷新。
+   只要当前对话在「真人接管」中，就改成 3 秒一次、而且直接拉进来 —— 客服得立刻看到用户刚说的话。 */
+function startPoll() {
+  if (POLL_TIMER) clearTimeout(POLL_TIMER);
+  const gen = ++POLL_GEN;
+  const loop = async () => {
+    if (gen !== POLL_GEN) return;
+    const wait = await pollOnce();
+    if (gen !== POLL_GEN) return;
+    POLL_TIMER = setTimeout(loop, wait);
+  };
+  loop();
+}
+
+const curTh = () => THREADS.find((t) => t.key === CUR_KEY) || null;
+const isLive = (th) => !!(th && th.takeover && th.takeover.on);
+const tkSig = (list) => list.map((t) => t.key + ':' + (t.takeover ? 1 : 0)).join(',');
+
+async function pollOnce() {
+  const fast = isLive(curTh());
+  if (fast) beatTakeover();
+  if (document.hidden || POLL_BUSY) return fast ? 2000 : 15000;
+  POLL_BUSY = true;
+  try {
+    const r = await fetchList();     // 带 rev：内容没变服务器只回几十字节
+    if (r.status === 401) { location.reload(); return 15000; }
+    if (r.status === 304) { if (PENDING) clearPending(); return fast ? 2000 : 15000; }
+    if (r.status !== 200) return fast ? 2000 : 15000;
+    const next = r.body.threads || [];
+    const changed = diffThreads(next);
+    const nextQ = r.body.contacts || [];
+    const sig = (a) => a.map((c) => c.sid + ':' + c.qq + ':' + c.at).join('|');
+    const leadChanged = sig(nextQ) !== sig(QQLIST);
+    const tkChanged = tkSig(next) !== tkSig(THREADS);
+    if (!changed && !leadChanged && !tkChanged) { if (PENDING) clearPending(); return fast ? 2000 : 15000; }
+
+    // 客服正在输入（输入框有字且聚焦）就不重画，免得把打了一半的话冲掉，只亮提示按钮
+    const ae = document.activeElement;
+    const typing = !!(ae && ae.id === 'agentInput' && ae.value.trim());
+    const inThread = $('#main').dataset.view === 'thread';
+
+    if ((fast || tkChanged) && inThread && !typing) {
+      applyThreads(r.body);   // 接管中 / 接管状态变了：不劳客服点按钮，直接刷新
+      await ensureDetail(curTh());   // 只补这条的正文（几 KB）
+      clearPending();
+      softRender();
+    } else {
+      PENDING = { body: r.body, changed };
+      showPending(changed || (tkChanged ? 1 : 0), leadChanged);
+    }
+  } catch { /* 网络抖一下就算了，下一轮再试 */ }
+  finally { POLL_BUSY = false; }
+  return isLive(curTh()) ? 2000 : 15000;
+}
+
+/* 局部重画详情：保住输入框里没发出去的草稿 + 当前滚动位置 */
+function softRender() {
+  const main = $('#main');
+  const atBottom = main.scrollHeight - main.scrollTop - main.clientHeight < 90;
+  renderDetail({ bottom: atBottom, keepScroll: true });
+}
+
+/* 客服人还在盯着这个会话（哪怕没打字）→ 30 秒报一次到，别让 15 分钟超时把麦交回 AI */
+let LAST_BEAT = 0;
+async function beatTakeover() {
+  const th = curTh();
+  if (!th || !th.sid) return;
+  if (Date.now() - LAST_BEAT < 30000) return;
+  LAST_BEAT = Date.now();
+  try {
+    const r = await api('/api/admin/takeover?sid=' + encodeURIComponent(th.sid));
+    if (r.status === 200 && !(r.body.takeover && r.body.takeover.on)) {
+      th.takeover = null;
+      toast('接管超时，已自动交还 AI');
+      if ($('#main').dataset.view === 'thread') renderDetail({ bottom: true });
+    }
+  } catch { /* 下一轮再报 */ }
+}
+
+function filtered() {
+  return THREADS.filter((th) => {
+    if (CUR !== 'all' && dayOf(th.lastT) !== CUR) return false;
+    if (!KW) return true;
+    const hay = th.firstQ + ' ' + th.lastQ + ' ' + th.sid + ' ' + (th.qq || '') + ' ' + (th.uidLabel || '') + ' ' + (th.ip || '') +
+      ' ' + (th.msgs || []).map((m) => m.q + ' ' + m.a).join(' ');
+    return hay.toLowerCase().includes(KW);
+  });
+}
+
+/* 用户 ID：填了 QQ 用 QQ，没填用哈希（后台一眼能分清是真人 QQ 还是匿名） */
+function idChip(th) {
+  const isQq = th.uidKind === 'qq' || !!th.qq;
+  const label = th.uidLabel || (isQq ? 'QQ ' + th.qq : '匿名 ' + String(th.sid || '—').slice(0, 8));
+  return '<span class="mono ' + (isQq ? 'qqtag' : 'anontag') + '" title="' +
+    (isQq ? '用户填的 QQ（就是他的 ID）' : '没留 QQ，用哈希当 ID') + '">ID ' + esc(label) + '</span>';
+}
+
+/* ---------- 按人聚合（2026-12-06 老板要求）：同一个 QQ 的多段会话归到一个人名下 ----------
+   认人只用用户自己留的 QQ；没留 QQ 的匿名会话不动，也不按 IP / 设备合并（同一个 IP 有很多真人）。
+   · 列表：同一个人在本日有多段会话，就在这几段上面加一行「这个人」的表头，可收起。
+   · 详情：打开某一段时，上面多一块「同一个人的其他会话」，最近几轮按需从 /api/admin/person 拉。 */
+const PERSON_COLLAPSED = new Set();   // 手动收起的人
+const PERSON_CACHE = {};               // qq -> { rev, data }
+const PERSON_BUSY = {};                // qq -> true（正在拉）
+function samePersonCount(qq) {
+  if (!qq) return 0;
+  let n = 0;
+  for (const t of THREADS) if (t.qq === qq) n++;
+  return n;
+}
+async function ensurePerson(qq, force) {
+  if (!qq) return null;
+  const c = PERSON_CACHE[qq];
+  if (!force && c && c.rev === LIST_REV) return c.data;
+  if (PERSON_BUSY[qq]) return c ? c.data : null;
+  PERSON_BUSY[qq] = true;
+  try {
+    const r = await api('/api/admin/person?qq=' + encodeURIComponent(qq) + '&limit=6');
+    if (r.status === 401) { location.reload(); return null; }
+    if (r.status !== 200) { toast(r.body.error || '这个人的其他会话读不出来'); return c ? c.data : null; }
+    PERSON_CACHE[qq] = { rev: LIST_REV, data: r.body };
+    return r.body;
+  } catch { return c ? c.data : null; }
+  finally { PERSON_BUSY[qq] = false; }
+}
+/* 把一天里的会话按人分块：同一个人（QQ）的几段排在一起，块之间按各自最后活跃时间排 */
+function personBlocks(arr, pcount) {
+  const blocks = [], byQq = new Map();
+  arr.forEach((th) => {
+    if (th.qq && (pcount.get(th.qq) || 0) >= 2) {
+      let b = byQq.get(th.qq);
+      if (!b) { b = { qq: th.qq, items: [] }; byQq.set(th.qq, b); blocks.push(b); }
+      b.items.push(th);
+    } else blocks.push({ qq: '', items: [th] });
+  });
+  blocks.forEach((b) => b.items.sort((x, y) => (x.lastT < y.lastT ? 1 : -1)));
+  blocks.sort((x, y) => (x.items[0].lastT < y.items[0].lastT ? 1 : -1));
+  return blocks;
+}
+function personHeadHtml(qq, total, inDay) {
+  const members = THREADS.filter((t) => t.qq === qq);
+  const un = members.filter(unread).length;
+  const collapsed = PERSON_COLLAPSED.has(qq);
+  return '<div class="phead' + (collapsed ? ' closed' : '') + '" data-qq="' + esc(qq) + '" title="点一下收起 / 展开这个人的会话">' +
+    '<span class="caret">' + (collapsed ? '▸' : '▾') + '</span><b>QQ ' + esc(qq) + '</b>' +
+    '<span>共 ' + total + ' 段会话' + (inDay < total ? ' · 本日 ' + inDay + ' 段' : '') + '</span>' +
+    (members.some(isLive) ? '<span class="tk-tag">接管中</span>' : '') +
+    (members.some((t) => t.needReply) ? '<span class="nr-tag">待回复</span>' : '') +
+    (un ? '<span class="newtag">新 ' + un + '</span>' : '') + '<span class="sp"></span></div>';
+}
+function rowHtml(th, grouped) {
+  const title = th.lastQ || th.firstQ || '（空提问）';
+  const cut = title.length > 26 ? title.slice(0, 26) + '…' : title;
+  const isNew = unread(th);
+  const live = isLive(th);
+  const tags = (live ? '<span class="tk-tag">接管中</span>' : '')
+    + (th.needReply ? '<span class="nr-tag">待回复</span>' : '')
+    + (isNew ? '<span class="newtag">新</span>' : '');
+  return '<div class="u' + (grouped ? ' in-grp' : '') + (isNew ? ' unread' : '') + (live ? ' live' : '') + (th.key === CUR_KEY ? ' on' : '') +
+    '" data-k="' + esc(th.key) + '" title="首问：' + esc(th.firstQ) + '">' +
+    '<div class="ava" style="background:' + colorOf(th.key) + '">' + esc(initial(title)) + '</div>' +
+    '<div><div class="tt">' + esc(cut) + '</div>' +
+    '<div class="mm">' + th.turns + ' 轮 · ' + hm(th.lastT) + tags + '</div>' +
+    '<div class="ids">' + idChip(th) +
+    '<span class="mono">ip ' + esc(th.ip || '—') + '</span></div></div></div>';
+}
+
+/* ---------- 客户截图：点一下才加载（2026-12-05 老板要求，省流量）----------
+   点过的记在 SHOT_OPEN、404 过期的记在 SHOT_DEAD，轮询重画不会又变回按钮 */
+const SHOT_OPEN = new Set(), SHOT_DEAD = new Set();
+function shotHtml(f, i, kb) {
+  if (SHOT_DEAD.has(f)) return '<span class="shotdead">这张截图已经过期（服务器只留 48 小时）</span>';
+  const url = '/api/admin/img?f=' + encodeURIComponent(f);
+  const size = kb ? ' · ' + Math.round(Number(kb)) + ' KB' : '';
+  if (!SHOT_OPEN.has(f)) return '<button type="button" class="shotbtn" data-shot-load="' + esc(f) + '">🖼 用户截图 ' + (i + 1) + size + ' · 点开看图</button>';
+  return '<a href="' + url + '" target="_blank" rel="noopener" data-shot-f="' + esc(f) + '"><img src="' + url + '" alt="用户截图"></a>';
+}
+const cutText = (s, n) => { const t = String(s || ''); return t.length > n ? t.slice(0, n) + '…' : t; };
+/* 详情里的「同一个人的其他会话」：每段只显示最近几轮，要看全部点「打开这段」 */
+function personPanelHtml(th, others, data) {
+  const byKey = new Map(((data && data.sessions) || []).map((s) => [s.key, s]));
+  let h = '<div class="cardbox person"><div class="ptitle">同一个人的其他会话（QQ ' + esc(th.qq) + ' · 共 ' + (others.length + 1) + ' 段）</div>' +
+    '<div class="psub">按用户留的 QQ 归并，不按 IP / 设备。' + (data ? '每段只列最近几轮，要看全部请「打开这段」。' : '正在读取…') + '</div>';
+  others.forEach((o, idx) => {
+    const s = byKey.get(o.key);
+    h += '<div class="pitem"><div class="pmeta"><b>' + fmt(o.firstT) + ' → ' + fmt(o.lastT) + '</b><span>' + (o.turns || 0) + ' 轮</span>' +
+      (o.device ? '<span class="mono">设备 ' + esc(String(o.device).slice(0, 8)) + '</span>' : '') +
+      (isLive(o) ? '<span class="tk-tag">接管中</span>' : '') + (o.needReply ? '<span class="nr-tag">待回复</span>' : '') +
+      '<span class="sp"></span><button class="btn popen" data-k="' + esc(o.key) + '">打开这段</button></div>';
+    if (s && s.msgs && s.msgs.length) {
+      h += '<details' + (idx === 0 ? ' open' : '') + '><summary>最近 ' + s.msgs.length + ' 轮（共 ' + (o.turns || 0) + ' 轮）</summary>';
+      s.msgs.forEach((m) => {
+        const q = String(m.q || '').trim();
+        const a = String(m.a || '').trim();
+        if (q) h += '<div class="pmsg me"><span class="prole">用户 · ' + fmt(m.t) + '</span>' + md(cutText(q, 300)) +
+          (m.imgs && m.imgs.length ? '（截图 ' + m.imgs.length + ' 张）' : '') + '</div>';
+        if (a) h += '<div class="pmsg' + (m.mode === 'human' ? ' human' : '') + '"><span class="prole">' + (m.mode === 'human' ? '客服' : 'AI') + ' · ' + fmt(m.t) + '</span>' + md(cutText(a, 300)) + '</div>';
+        if (m.imgdesc) h += '<div class="pmsg"><span class="prole">AI 描述，仅供参考</span>' + esc(cutText(m.imgdesc, 200)) + '</div>';
+      });
+      h += '</details>';
+    } else if (data) {
+      h += '<div class="psub" style="margin-top:4px">这段没有可显示的对话记录</div>';
+    }
+    h += '</div>';
+  });
+  return h + '</div>';
+}
+/* 「AI 记忆」：画像 + 最近几轮 + 清空按钮（数据来自 /api/admin/person 的 memory 字段；只当纯文本显示） */
+function memoryHtml(qq, data) {
+  const m = data && data.memory;
+  if (!m || !m.found) {
+    return '<div class="cardbox memory"><div class="ptitle">AI 记忆</div><div class="psub">这个人还没有跨会话记忆。</div></div>';
+  }
+  if (m.optOut) {
+    return '<div class="cardbox memory"><div class="ptitle">AI 记忆</div><div class="psub">用户说过「别记住我」，记忆已清空，也不会再写。</div></div>';
+  }
+  let h = '<div class="cardbox memory"><div class="ptitle">AI 记忆</div>' +
+    '<div class="mhead"><span>更新于 ' + fmt(m.updatedAt) + '</span><span>记了 ' + (m.totalTurns || 0) + ' 轮</span>' +
+    (m.did ? '<span class="mono">设备 ' + esc(m.did) + '</span>' : '') +
+    '<span class="sp"></span><button class="btn memclear" data-qq="' + esc(qq) + '">清空记忆</button></div>';
+  if (m.profile && m.profile.length) h += '<div class="mline">' + m.profile.map(esc).join('；') + '</div>';
+  else h += '<div class="psub">还没抽到画像（PS 版本 / 系统 / 端口 / 显卡 / 购买激活 / 报错 / 卡在哪）。</div>';
+  if (m.turns && m.turns.length) {
+    h += '<details><summary>最近 ' + m.turns.length + ' 轮原文</summary>';
+    m.turns.forEach((t) => {
+      h += '<div class="pmsg me"><span class="prole">用户 · ' + fmt(t.t) + '</span>' + esc(cutText(t.q, 240)) + '</div>';
+      if (t.a) h += '<div class="pmsg"><span class="prole">AI · ' + fmt(t.t) + '</span>' + esc(cutText(t.a, 360)) + '</div>';
+    });
+    h += '</details>';
+  }
+  return h + '</div>';
+}
+async function clearMemory(qq) {
+  if (!qq) return;
+  if (!confirm('清空这个人的 AI 记忆？\n\n画像和最近几轮都会删掉，AI 下次会从零问起。')) return;
+  const r = await api('/api/admin/memory/clear', { method: 'POST', body: JSON.stringify({ qq }) });
+  if (r.status === 401) { location.reload(); return; }
+  if (r.status !== 200) { toast(r.body.error || '清空失败'); return; }
+  toast(r.body.cleared ? '已清空这个人的记忆' : '这个人本来就没有记忆');
+  await ensurePerson(qq, true);
+  if ($('#main').dataset.view === 'thread' && curTh() && curTh().qq === qq) softRender();
+}
+
+function renderList() {
+  const keep = $('#users').scrollTop;
+  const list = filtered();
+  const pcount = new Map();
+  THREADS.forEach((t) => { if (t.qq) pcount.set(t.qq, (pcount.get(t.qq) || 0) + 1); });
+  const groups = {}, order = [];
+  list.forEach((th) => {
+    const dk = dayOf(th.lastT);
+    if (!groups[dk]) { groups[dk] = []; order.push(dk); }
+    groups[dk].push(th);
+  });
+  order.sort().reverse();
+
+  let html = '', rail = '';
+  order.forEach((dk) => {
+    const arr = groups[dk].slice().sort((a, b) => (a.lastT < b.lastT ? 1 : -1));
+    const un = arr.filter(unread).length;
+    html += '<div class="dhead"><span>' + dk + '</span><span>' + arr.length + ' 个对话' +
+      (un ? ' · <b style="color:#c47d00">' + un + ' 新</b>' : '') + '</span></div>';
+    const anchors = new Set();
+    personBlocks(arr, pcount).forEach((b) => {
+      const grouped = !!b.qq;
+      if (grouped) html += personHeadHtml(b.qq, pcount.get(b.qq), b.items.length);
+      if (grouped && PERSON_COLLAPSED.has(b.qq)) return;   // 收起时不画成员行
+      b.items.forEach((th) => {
+        const aid = 'h-' + dk + '-' + hourOf(th.lastT);
+        if (!anchors.has(aid)) { anchors.add(aid); html += '<div id="' + aid + '" style="height:0"></div>'; }
+        html += rowHtml(th, grouped);
+      });
+    });
+    const hours = [];
+    arr.forEach((th) => { const hh = hourOf(th.lastT); if (!hours.includes(hh)) hours.push(hh); });
+    rail += '<b>' + dk.slice(5) + '</b>' + hours.map((hh) =>
+      '<button class="tk" data-a="h-' + dk + '-' + hh + '">' + hh + ':00</button>').join('');
+  });
+
+  $('#users').innerHTML = html || '<div class="empty">没有匹配的对话</div>';
+  $('#rail').innerHTML = rail;
+  document.querySelectorAll('.u').forEach((u) => {
+    u.onclick = () => openThreadFresh(u.dataset.k);
+  });
+  document.querySelectorAll('.phead').forEach((p) => {
+    p.onclick = () => {
+      const qq = p.dataset.qq;
+      if (PERSON_COLLAPSED.has(qq)) PERSON_COLLAPSED.delete(qq); else PERSON_COLLAPSED.add(qq);
+      renderList();
+    };
+  });
+  document.querySelectorAll('.tk').forEach((b) => {
+    b.onclick = () => {
+      const el = document.getElementById(b.dataset.a);
+      if (!el) return;
+      const u = $('#users');
+      const top = el.getBoundingClientRect().top - u.getBoundingClientRect().top + u.scrollTop - 30;
+      u.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    };
+  });
+  $('#users').scrollTop = keep;
+  markRail();
+  $('#users').onscroll = markRail;
+}
+
+function markRail() {
+  const u = $('#users');
+  let best = null;
+  document.querySelectorAll('.tk').forEach((b) => {
+    const el = document.getElementById(b.dataset.a);
+    if (!el) return;
+    b.classList.remove('on');
+    if (el.getBoundingClientRect().top - u.getBoundingClientRect().top <= 40) best = b;
+  });
+  if (best) best.classList.add('on');
+}
+
+/* ---------- 二级：某个用户的完整对话 ---------- */
+function renderDetail(opt = {}) {
+  const th = THREADS.find((x) => x.key === CUR_KEY);
+  if (!th) return;
+  const main = $('#main');
+  const prevTop = main.scrollTop;
+  const isQq = th.uidKind === 'qq' || !!th.qq;
+  const live = isLive(th);
+  const sid = th.sid || '';
+  const idLabel = th.uidLabel || (isQq ? 'QQ ' + th.qq : '匿名 ' + String(th.sid || '—').slice(0, 8));
+  const copyId = isQq ? th.qq : (String(th.uid || '').replace(/^anon:/, '') || String(th.sid || '').slice(0, 8));
+  const idBlock = isQq
+    ? '<span class="idchip qqchip" data-copy="' + esc(th.qq) + '" title="用户填的 QQ（就是他的 ID）">ID QQ ' + esc(th.qq) + '</span>' +
+      '<a class="idchip" href="https://example.com/contact' + encodeURIComponent(th.qq) + '&site=qq&menu=yes" target="_blank" rel="noopener" title="在 QQ 里加他">加好友</a>'
+    : '<span class="idchip anonchip" data-copy="' + esc(copyId) + '" title="没留 QQ，用哈希当 ID">ID ' + esc(idLabel) + '</span>';
+
+  // 接管按钮移到右下角悬浮（#fab）了，这里只显示状态，免得两处按钮各点各的
+  const tkBtn = !sid
+    ? '<span class="btn" style="opacity:.55;cursor:not-allowed" title="旧记录 / 匿名切段没有会话 ID，接管不了">没有会话 ID</span>'
+    : (live
+        ? '<span class="tklive"><i></i>' + esc((th.takeover && th.takeover.by) || '真人客服') + ' 接管中</span>'
+        : '<span class="tkidle" title="右下角绿色按钮随时可点，滚到哪都在">AI 自动回复中</span>');
+
+  let html = '<div class="who">' +
+    '<div class="ava" style="background:' + colorOf(th.key) + '">' + esc(initial(th.lastQ)) + '</div>' +
+    '<div><div class="n">' + esc((th.lastQ || '（空提问）').slice(0, 60)) + '</div>' +
+    '<div class="s">' + th.turns + ' 轮 · ' + fmt(th.firstT) + ' → ' + fmt(th.lastT) + '</div>' +
+    '<div class="idrow">' + idBlock +
+    '<span class="idchip" data-copy="' + esc(th.sid) + '" title="内部会话 ID（排障用，不代表用户）">sid ' + esc(th.sid || '—') + '</span>' +
+    '<span class="idchip" data-copy="' + esc(th.ip) + '" title="点一下复制">ip ' + esc(th.ip || '—') + '</span>' +
+    '</div></div><span class="sp"></span>' + tkBtn + '</div>';
+
+  // 这个人还有别的会话：上面多一块「同一个人的其他会话」；只要留了 QQ，就再带一块「AI 记忆」（都是点开才拉）
+  const others = th.qq ? THREADS.filter((t) => t.qq === th.qq && t.key !== th.key) : [];
+  const personData = th.qq ? (PERSON_CACHE[th.qq] || {}).data : null;
+  if (others.length) html += personPanelHtml(th, others, personData);
+  if (th.qq) html += memoryHtml(th.qq, personData);
+
+  th.msgs.forEach((m, i) => {
+    const human = m.mode === 'human';
+    const shots = (m.imgs || []).map((f, k) => shotHtml(f, k, (m.imgkb || [])[k])).join('');
+    const desc = m.imgdesc ? '<div class="imgdesc"><b>AI 描述，仅供参考</b>：' + esc(m.imgdesc) + '<i>涉及报错码、数字时，请点开原图核对</i></div>' : '';
+    const q = String(m.q || '').trim();
+    const a = String(m.a || '');
+    if (q || shots) {
+      const wait = human && !a.trim();
+      html += '<div class="msg me"><div class="role">用户</div><div class="bubble">' + md(q) + shots + desc +
+        '<div class="bfoot"><span>' + fmt(m.t) + ' · 第 ' + m.turn + ' 轮' +
+        (human ? (wait ? ' · 已转真人' : ' · 真人已回') : '') + '</span></div></div></div>';
+      if (wait && i === th.msgs.length - 1) html += '<div class="waitline">⏳ 用户已经发出去了，等真人回复</div>';
+    }
+    // 真人客服自己说的话没有「用户提问」，只画一个绿色客服气泡
+    if (a.trim() || !human) {
+      const opts = pickOpts(a);
+      const body = md(a.replace(/\[\[选\]\][^\n]*/g, '').trim());
+      html += '<div class="msg ' + (human ? 'human' : 'ai') + '"><div class="role">' + (human ? '客服' : 'AI') + '</div>' +
+        '<div class="bubble">' + body +
+        '<div class="bfoot"><span>' + (human ? '真人 · ' + fmt(m.t) : (m.ms ? (m.ms / 1000).toFixed(1) + 's' : '')) + '</span>' +
+        opts.map((o) => '<span class="opt">' + esc(o) + '</span>').join('') + '</div></div></div>';
+    }
+  });
+
+  // 接管中：底部常驻一个发给用户的输入框（sticky 贴着窗口底，翻到哪都能发）
+  if (live && sid) {
+    html += '<div id="agentBar">' +
+      '<div class="ab-top"><span class="tklive"><i></i>真人接管中</span>' +
+      '<span>用户那边 2 秒内就能看到 · 聊完点「交还 AI」</span><span class="sp"></span>' +
+      '<button class="btn" id="tkOff">交还 AI</button></div>' +
+      '<textarea id="agentInput" rows="2" placeholder="给用户打字…（Enter 发送 / Shift+Enter 换行）"></textarea>' +
+      '<div class="ab-row"><span class="hint">发出去显示成「真人客服」，用户页面会亮绿条提示真人接管中</span>' +
+      '<button id="agentSend">发送</button></div>' +
+      '</div>';
+  }
+
+  main.innerHTML = html;
+  // 截图占位按钮：点一下才取图（就地换成真图，不整段重画、不抢滚动位置）
+  main.querySelectorAll('[data-shot-load]').forEach((b) => {
+    b.onclick = () => {
+      const f = b.dataset.shotLoad; SHOT_OPEN.add(f);
+      const url = '/api/admin/img?f=' + encodeURIComponent(f);
+      const a = document.createElement('a');
+      a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.dataset.shotF = f;
+      a.innerHTML = '<img src="' + url + '" alt="用户截图">';
+      b.replaceWith(a);
+    };
+  });
+  // 「同一个人的其他会话」里的「打开这段」
+  main.querySelectorAll('.popen').forEach((b) => { b.onclick = () => openThreadFresh(b.dataset.k); });
+  // 「AI 记忆」里的「清空记忆」
+  main.querySelectorAll('.memclear').forEach((b) => { b.onclick = () => clearMemory(b.dataset.qq); });
+  document.querySelectorAll('.idchip[data-copy]').forEach((chip) => {
+    chip.onclick = () => {
+      const v = chip.dataset.copy || '';
+      const old = chip.textContent;
+      chip.textContent = '已复制 ' + v;
+      chip.classList.add('copied');
+      try { navigator.clipboard && navigator.clipboard.writeText(v); } catch (e) {}
+      setTimeout(() => { chip.textContent = old; chip.classList.remove('copied'); }, 1200);
+    };
+  });
+
+  // 接管相关按钮 + 输入框
+  const tkOn = $('#tkOn'); if (tkOn) tkOn.onclick = () => toggleTakeover(true);
+  const tkOff = $('#tkOff'); if (tkOff) tkOff.onclick = () => toggleTakeover(false);
+  const inp = $('#agentInput');
+  if (inp) {
+    inp.value = TK_DRAFT || '';
+    TK_DRAFT = '';
+    inp.oninput = () => { TK_DRAFT = inp.value; };
+    inp.onkeydown = (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); agentSend(); }
+    };
+    const sendB = $('#agentSend');
+    if (sendB) sendB.onclick = () => agentSend();
+  }
+
+  // 自动打开（刷新/进后台/点对话）时直接停在这段对话的最新一条，不用自己往下滚
+  const stick = () => { if (main._autoFollow) main.scrollTop = main.scrollHeight; };
+  if (opt.bottom) {
+    main._autoFollow = true;
+    main.scrollTop = main.scrollHeight;
+    requestAnimationFrame(stick);
+    // 用户截图是懒加载的，图加载完高度会变；没手动滚就继续贴底
+    main.querySelectorAll('img').forEach((img) => {
+      if (img.complete) return;
+      img.addEventListener('load', () => requestAnimationFrame(stick), { once: true });
+      img.addEventListener('error', () => requestAnimationFrame(stick), { once: true });
+    });
+    setTimeout(stick, 350);
+    setTimeout(stick, 900);
+  } else if (opt.keepScroll) {
+    main._autoFollow = false;
+    main.scrollTop = prevTop;
+  } else {
+    main._autoFollow = false;
+    main.scrollTop = 0;
+  }
+  renderFab();
+}
+
+/* ---------- 右下角悬浮的「真人接管 / 交还 AI」----------
+   固定在视口右下角：对话滚到最上面、最下面、翻到中间，都点得到。
+   接管中底部有客服输入框（#agentBar 贴着窗口底），按钮自动往上让一让。 */
+let FAB_RO = null;
+function renderFab() {
+  const fab = document.getElementById('fab');
+  if (!fab) return;
+  const th = $('#main').dataset.view === 'thread' ? curTh() : null;
+  if (!th) { fab.hidden = true; if (FAB_RO) { FAB_RO.disconnect(); FAB_RO = null; } return; }
+  const live = isLive(th);
+  const sid = th.sid || '';
+  fab.hidden = false;
+  fab.className = live ? 'off' : '';
+  fab.disabled = !sid;
+  fab.innerHTML = !sid ? '没有会话 ID'
+    : (live ? '<i class="dot"></i>交还 AI' : '👤 真人接管');
+  fab.title = !sid
+    ? '旧记录 / 匿名切段没有会话 ID，接管不了'
+    : (live ? '交还 AI：用户那边会看到提示，AI 接着答' : '接管后 AI 让位，你打的字会直接出现在用户聊天窗口');
+  fab.onclick = () => { if (sid) toggleTakeover(!live); };
+  const bar = document.getElementById('agentBar');
+  const lift = () => {
+    const b = document.getElementById('agentBar');
+    fab.style.bottom = b ? (b.offsetHeight + 22) + 'px' : '';
+  };
+  lift();
+  if (FAB_RO) { FAB_RO.disconnect(); FAB_RO = null; }
+  if (bar && window.ResizeObserver) {
+    FAB_RO = new ResizeObserver(lift);
+    FAB_RO.observe(bar);
+  }
+}
+
+/* ---------- 真人接管：开 / 关 + 发给用户 ---------- */
+async function hardRefresh() {
+  try {
+    const r = await fetchList({ force: true });
+    if (r.status === 401) { location.reload(); return false; }
+    if (r.status !== 200) throw new Error('list');
+    applyThreads(r.body);
+    clearPending();
+    if ($('#main').dataset.view === 'thread' && CUR_KEY) {
+      await ensureDetail(THREADS.find((t) => t.key === CUR_KEY), { force: true });
+      renderDetail({ bottom: true });
+    }
+    return true;
+  } catch { toast('网断了一下，稍后再试'); return false; }
+}
+
+async function toggleTakeover(on) {
+  const th = curTh();
+  if (!th) return;
+  if (!th.sid) return toast('这段对话没有会话 ID，接不了');
+  const r = await api('/api/admin/takeover', { method: 'POST', body: JSON.stringify({ sid: th.sid, on }) });
+  if (r.status !== 200) return toast(r.body.error || '操作失败');
+  th.takeover = r.body.takeover || null;
+  await hardRefresh();
+  startPoll();   // 接管/交还后立刻换节奏：接管 2 秒一次，交还回 15 秒
+  toast(on
+    ? '已接管。用户那边会看到「真人客服正在为您服务」，你打的字直接发过去'
+    : '已交还 AI，用户那边会看到提示');
+}
+
+async function agentSend() {
+  const th = curTh();
+  const inp = $('#agentInput');
+  const btn = $('#agentSend');
+  if (!th || !inp) return;
+  const text = inp.value.trim();
+  if (!text) { inp.focus(); return; }
+  if (btn) { btn.disabled = true; btn.textContent = '发送中…'; }
+  const r = await api('/api/admin/say', { method: 'POST', body: JSON.stringify({ sid: th.sid, text }) });
+  if (btn) { btn.disabled = false; btn.textContent = '发送'; }
+  if (r.status !== 200) return toast(r.body.error || '发送失败');
+  TK_DRAFT = '';
+  await hardRefresh();
+  toast('已发给用户');
+}
+
+
+/* ---------- QQ 线索：用户主动留的 QQ，方便客服直接加 ---------- */
+/** 线索状态：'' 待确认 / ok 已加上 / bad 加不上（假号 → 用户被重新限制免费句数） */
+function leadBadge(st, sid) {
+  if (st === 'ok') return '<span class="leadbadge ok">已加上</span>';
+  if (st === 'bad') {
+    return '<span class="leadbadge bad" title="标成加不上后，这个用户会被重新限制免费句数，页面会让他重填">加不上 · 重新限句数</span>';
+  }
+  return '<span class="leadbadge pending" title="还没确认加没加上">待确认</span>';
+}
+
+function renderLeads() {
+  // 以 contacts 为准：留了 QQ 但还没开始聊的也要能看到
+  const list = (QQLIST.length ? QQLIST : THREADS.filter((t) => t.qq).map((t) => ({ qq: t.qq, at: t.qqAt || t.lastT, sid: t.sid, did: t.device || '', status: '' })))
+    .slice()
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const badN = list.filter((c) => c.status === 'bad').length;
+  const okN = list.filter((c) => c.status === 'ok').length;
+  let html = '<div class="cardbox">' +
+    '<div style="font-size:14px;font-weight:600;margin-bottom:6px">用户留的 QQ（' + list.length + ' 个　已加上 ' + okN + '　加不上 ' + badN + '）</div>' +
+    '<div style="font-size:12.5px;color:var(--sub);margin-bottom:4px">QQ 就是用户 ID；只用于加好友，用户没给密码、也不用密码。客服在线 12:00–24:00。</div>' +
+    '<div style="font-size:12.5px;color:var(--sub);margin-bottom:8px">加完点「已加上」记一下；<b>加不上 / 是假号</b> 就点「加不上」——这个用户会被重新限制成免费 3 句，页面会让他换个真的再填。</div>';
+  if (!list.length) html += '<div class="empty">还没有用户留 QQ。用户填了就会出现在这里。</div>';
+  list.forEach((c) => {
+    const th = THREADS.find((t) => t.sid && t.sid === c.sid);
+    const q = th ? (th.lastQ || th.firstQ || '（空提问）') : '留了 QQ，还没有可查看的对话';
+    const meta = th
+      ? th.turns + ' 轮 · ' + fmt(th.lastT)
+      : '留于 ' + fmt(c.at) + ' · 可能还没聊，或对话记录已超过 30 天';
+    html += '<div class="lead' + (c.status === 'bad' ? ' bad' : '') + '">' +
+      '<div class="lead-top"><b class="qqnum">ID QQ ' + esc(c.qq) + '</b>' + leadBadge(c.status, c.sid) +
+      '<span class="lead-time">留于 ' + fmt(c.at) + '</span><span class="sp"></span>' +
+      '<button class="btn leadcopy" data-copy="' + esc(c.qq) + '">复制 QQ</button>' +
+      '<a class="btn" href="https://example.com/contact' + encodeURIComponent(c.qq) + '&site=qq&menu=yes" target="_blank" rel="noopener">加好友</a>' +
+      (c.sid || c.did ? '<button class="btn st-ok leadst" data-sid="' + esc(c.sid || '') + '" data-did="' + esc(c.did || '') + '" data-st="ok" title="客服已经加上了">已加上</button>' +
+               '<button class="btn st-bad leadst" data-sid="' + esc(c.sid || '') + '" data-did="' + esc(c.did || '') + '" data-st="bad" title="加不上 / 假号：这个用户会被重新限制免费句数">加不上</button>' : '') +
+      (th ? '<button class="btn leadopen" data-k="' + esc(th.key) + '">看对话</button>' : '') + '</div>' +
+      '<div class="lead-q' + (th ? '' : ' muted') + '">' + esc(String(q).slice(0, 100)) + '</div>' +
+      '<div class="lead-meta">' + meta + '</div>' +
+      '</div>';
+  });
+  html += '</div>';
+  $('#main').innerHTML = html;
+  $('#main').scrollTop = 0;
+  $('#main').dataset.view = 'leads';
+  renderFab();
+  document.querySelectorAll('.leadcopy').forEach((b) => {
+    b.onclick = () => {
+      const qq = b.dataset.copy || '';
+      try { navigator.clipboard && navigator.clipboard.writeText(qq); } catch {}
+      toast('已复制 QQ ' + qq);
+    };
+  });
+  document.querySelectorAll('.leadopen').forEach((b) => {
+    b.onclick = () => openThreadFresh(b.dataset.k);
+  });
+  document.querySelectorAll('.leadst').forEach((b) => {
+    b.onclick = async () => {
+      const st = b.dataset.st;
+      const r = await api('/api/admin/lead', { method: 'POST', body: JSON.stringify({ sid: b.dataset.sid, did: b.dataset.did, status: st }) });
+      if (r.status !== 200) return toast(r.body.error || '标记失败');
+      // 本地列表同步一下，不用整页重拉
+      const rec = QQLIST.find((c) => (c.sid && c.sid === b.dataset.sid) || (c.did && c.did === b.dataset.did));
+      if (rec) rec.status = st;
+      renderLeads();
+      toast(st === 'bad' ? '已标成加不上：这个用户会被重新限制免费 3 句' : '已标成「已加上」');
+    };
+  });
+}
+$('#leadsBtn').onclick = renderLeads;
+
+/* ---------- 静默刷新的提示按钮：点它才把新消息拉进来 ---------- */
+$('#pendingBtn').onclick = applyPending;
+
+/* ---------- 审计：谁在试探注入 ---------- */
+$('#auditBtn').onclick = async () => {
+  const r = await api('/api/admin/audit?days=7');
+  if (!r.body.ok) { $('#main').innerHTML = '<div class="empty">读取失败</div>'; return; }
+  const { count, byFlag, topIp, items } = r.body;
+  const flagRows = Object.entries(byFlag).map(([k, v]) => k + ' ×' + v).join('　') || '无';
+  const ipRows = topIp.map(([ip, n]) => '<code>' + esc(ip) + '</code> ×' + n).join('　') || '无';
+  const list = items.slice(0, 80).map((it) =>
+    '<div style="border-top:1px solid #eef0f5;padding:8px 0">' +
+    '<div class="mm" style="font-size:11.5px;color:var(--sub)">' + String(it.t).slice(0, 19).replace('T', ' ') +
+    '　<b>' + esc(it.flag) + '</b>　<code>' + esc(it.ip || '-') + '</code></div>' +
+    '<div>' + md(it.q) + '</div></div>').join('');
+  $('#main').innerHTML = '<div class="cardbox">' +
+    '<div style="font-size:14px;font-weight:600;margin-bottom:6px">最近 7 天注入尝试：<b>' + count + '</b> 条</div>' +
+    '<div style="font-size:12.5px;color:var(--sub);margin-bottom:4px">类型：' + flagRows + '</div>' +
+    '<div style="font-size:12.5px;color:var(--sub);margin-bottom:8px">高频 IP：' + ipRows + '</div>' +
+    '<div style="font-size:12px;color:var(--sub);margin-bottom:6px">要封谁：把下面的 IP 哈希粘到 <code>blocklist.txt</code>，重启服务生效。</div>' +
+    (list || '<div class="empty">最近 7 天没有可疑记录。</div>') + '</div>';
+  $('#main').scrollTop = 0;
+  $('#main').dataset.view = 'audit';
+  renderFab();
+};
+
+/* ---------- 搜索 ---------- */
+$('#search').oninput = () => { KW = $('#search').value.trim().toLowerCase(); renderList(); };
+
+/* 窗口大小变了（拖窄/放大），悬浮按钮重新贴一次右下角 */
+window.addEventListener('resize', renderFab);
+
+/* ---------- 启动 ---------- */
+(async () => {
+  const r = await api('/api/admin/session');
+  if (r.body.admin) enter();
+})();
+</script>
+</body>
+</html>

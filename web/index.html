@@ -1,0 +1,2137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+<meta name="theme-color" content="#ffffff" />
+<title>示例AI 智能客服</title>
+<meta name="description" content="装不上？让示例AI 智能客服一步一步带你装到能用。发报错截图就能问。" />
+<meta property="og:title" content="示例AI 智能客服" />
+<meta property="og:description" content="装不上？一步一步带你装到能用。" />
+<meta property="og:type" content="website" />
+<style>
+  :root{
+    --bg:#f6f7fb; --panel:#ffffff; --ink:#14161a; --sub:#6b7280;
+    --line:#e6e8ef; --brand:#5b6cff; --brand-soft:#eef0ff; --warn:#b45309;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    overscroll-behavior:none;
+  }
+  /* 宽屏外壳：桌面端把「小助手介绍栏 + 聊天卡」并排摆，别在 24/27 寸上只剩中间一条窄缝；
+     手机上介绍栏隐藏，聊天卡恢复原来的全屏单列。 */
+  #shell{height:100dvh;display:flex;justify-content:center;align-items:stretch;margin:0 auto}
+  #rail{display:none}
+  #app{
+    height:100dvh;display:flex;flex-direction:column;position:relative;
+    width:100%;max-width:760px;margin:0 auto;background:var(--panel);
+    box-shadow:0 0 40px rgba(20,22,26,.06);
+  }
+  /* 顶栏 */
+  header{
+    display:flex;align-items:center;gap:10px;padding:12px 16px;
+    border-bottom:1px solid var(--line);background:rgba(255,255,255,.92);
+    backdrop-filter:saturate(180%) blur(8px);position:sticky;top:0;z-index:5;
+  }
+  .avatar{
+    width:34px;height:34px;border-radius:11px;flex:none;
+    background:linear-gradient(135deg,#6d7dff,#a78bfa);color:#fff;
+    display:grid;place-items:center;font-weight:700;font-size:15px;
+  }
+  .meta{flex:1;min-width:0}
+  .meta b{display:block;font-size:14.5px;line-height:1.3}
+  .meta span{display:block;font-size:11.5px;color:var(--sub)}
+  .ghost{
+    font-size:12.5px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);
+    background:#fff;color:var(--ink);text-decoration:none;white-space:nowrap;cursor:pointer;
+  }
+  .ghost:active{background:#f2f3f8}
+  .ghost[hidden]{display:none}
+
+  /* 对话区 */
+  main{
+    flex:1;overflow-y:auto;padding:18px 16px 8px;scroll-behavior:smooth;
+    background-color:#fdf8f1;
+    /* 对话框底图：cover 铺满（图 900×1202 与聊天框比例接近，基本不裁），钉在容器上不错位 */
+    background-image:
+      linear-gradient(180deg, rgba(255,252,247,.86) 0%, rgba(255,251,246,.84) 50%, rgba(253,248,241,.94) 100%),
+      url('/shots/bg-chat.jpg');
+    background-repeat:no-repeat,no-repeat;
+    background-size:cover,cover;
+    background-position:center center,center top;
+    background-attachment:local,local;
+  }
+  /* 头像：AI 正圆头像 / 用户随机 ID 纯色圆 */
+  .ava{
+    width:36px;height:36px;border-radius:50%;flex:none;overflow:hidden;
+    display:grid;place-items:center;margin-top:2px;
+    box-shadow:0 1px 3px rgba(120,90,60,.18);
+  }
+  .ava img{width:100%;height:100%;object-fit:cover;display:block}
+  .ava-bot{background:#fff;border:1.5px solid #e7bb8a}
+  .ava-me{
+    color:#fff;font-size:15px;font-weight:600;
+    border:1.5px solid rgba(0,0,0,.06);
+  }
+  /* 用户气泡在右，头像跟在它后面 */
+  .row.me .bubble{margin-left:auto}
+  @media (max-width:480px){
+    .ava{width:30px;height:30px}
+    .ava-me{font-size:13px}
+  }
+
+  .row{display:flex;margin-bottom:14px;gap:8px}
+  .row.me{justify-content:flex-end}
+  .bubble{
+    position:relative;max-width:84%;padding:11px 14px;border-radius:16px;
+    word-break:break-word;white-space:pre-wrap;
+  }
+  /* 手绘木质气泡：奶白底 + 暖棕描边 + 小尾巴 */
+  .bot .bubble{
+    background:#fff9f0;color:#3b2f24;
+    border:1.5px solid #e7bb8a;
+    border-top-left-radius:6px;
+    box-shadow:0 2px 0 rgba(200,150,100,.18), 0 1px 0 #fff inset;
+  }
+  .bot .bubble::before{
+    content:"";position:absolute;left:-6px;top:14px;width:10px;height:10px;
+    background:#fff9f0;border-left:1.5px solid #e7bb8a;border-bottom:1.5px solid #e7bb8a;
+    transform:rotate(45deg);
+  }
+  .me .bubble{
+    background:linear-gradient(160deg,#d79a5e,#c3803f);color:#fff;
+    border:1.5px solid #b0713a;border-top-right-radius:6px;
+    box-shadow:0 2px 0 rgba(150,100,55,.25), 0 1px 0 rgba(255,255,255,.25) inset;
+  }
+  .me .bubble::before{
+    content:"";position:absolute;right:-6px;top:14px;width:10px;height:10px;
+    background:#c98a4c;border-right:1.5px solid #b0713a;border-bottom:1.5px solid #b0713a;
+    transform:rotate(45deg);
+  }
+  .bubble strong{font-weight:600}
+  .bubble code{background:rgba(120,80,40,.10);padding:1px 5px;border-radius:5px;font-size:.92em}
+  .me .bubble code{background:rgba(255,255,255,.22)}
+  .bubble img{max-width:100%;border-radius:10px;display:block;margin-top:6px}
+  /* 联系方式：点一下就复制 */
+  .chip-copy{
+    display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:.95em;
+    padding:1px 8px;margin:0 2px;border-radius:999px;cursor:pointer;
+    border:1px solid #e6c39d;background:#fff5e8;color:#a2652a;line-height:1.6;
+  }
+  .chip-copy:hover{background:#ffeeda}
+  .chip-copy:active{transform:scale(.97)}
+  .me .chip-copy{border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.2);color:#fff}
+  .chip-copy::before{content:"⧉";font-size:.85em;opacity:.75}
+  .tools{display:flex;gap:6px;margin-top:6px;opacity:.55;transition:opacity .15s}
+  .row.bot:hover .tools,.row.bot:focus-within .tools{opacity:1}
+  /* 手机上永远看得见（没有 hover） */
+  @media (hover:none){.tools{opacity:.75}}
+  .tools button{
+    font-size:11.5px;color:var(--sub);background:none;border:none;padding:2px 4px;cursor:pointer;
+  }
+  /* 「搞定没？」：只在最新一条 AI 回答下面出现一行，点完变灰 */
+  .fb{display:flex;align-items:center;gap:6px;margin:-6px 0 14px 44px;font-size:12px;color:var(--sub);flex-wrap:wrap}
+  .fb button{
+    font:inherit;font-size:12px;color:#6b5a45;background:#fffaf2;border:1px solid #e7c9a6;
+    border-radius:99px;padding:2px 10px;cursor:pointer;line-height:1.6;
+  }
+  .fb button:hover{border-color:#d9a97a;background:#fff4e4}
+  .fb button.on{border-color:#c08a55;color:#8a5a2b;background:#ffefdc}
+  .fb.done button{opacity:.45;cursor:default}
+  .fb .fb-thanks{color:#8a7a68}
+  @media (max-width:480px){.fb{margin-left:38px}}
+  .caret::after{content:"▍";animation:blink 1s steps(2) infinite;color:var(--brand)}
+  @keyframes blink{50%{opacity:0}}
+
+  /* 等待时的俏皮提示（三点跳动 + 文字轮换，表示还在想） */
+  .thinking{display:inline-flex;align-items:center;gap:8px;color:var(--sub);font-size:14px}
+  .thinking i{
+    position:relative;flex:none;display:inline-block;width:5px;height:5px;border-radius:50%;
+    background:var(--brand);animation:thinkDot 1.2s infinite;
+  }
+  .thinking i::before,.thinking i::after{
+    content:"";position:absolute;top:0;width:5px;height:5px;border-radius:50%;
+    background:var(--brand);animation:thinkDot 1.2s infinite;
+  }
+  .thinking i::before{left:8px;animation-delay:.15s}
+  .thinking i::after{left:16px;animation-delay:.3s}
+  @keyframes thinkDot{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+
+  /* 快捷入口：开场三选一和 AI 反问的选项共用同一套胶囊，别再分两种长相 */
+  #chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:10px 16px 12px}
+  #chips:empty{display:none}
+  /* 长句子（开场三条）自动折行，最宽也不撑破容器 */
+  #chips .chip{max-width:100%;line-height:1.35;white-space:normal;text-align:center}
+  /* 胶囊上方的提示：告诉用户点一下就是发送，没有想点的可以自己打字 */
+  #chips .chip-hint{width:100%;text-align:center;font-size:12.5px;line-height:1.5;color:var(--brand);font-weight:600;padding-top:2px}
+  @media (hover:none){
+    #chips{padding:10px 12px 14px;gap:10px}
+    #chips .chip{padding:12px 18px;font-size:15px}
+  }
+  /* 开场三选一（画在对话里，像一张选择卡） */
+  .opts{display:flex;flex-direction:column;gap:8px;max-width:100%;margin:-6px 0 16px}
+  .opts button{
+    text-align:left;font:inherit;font-size:14px;line-height:1.4;padding:11px 14px;
+    border-radius:12px;border:1px solid #dfe3ff;background:#f7f8ff;
+    color:var(--ink);cursor:pointer;display:flex;gap:8px;align-items:flex-start;
+  }
+  .opts button:hover{border-color:#c2c9f0;background:#eef1ff}
+  .opts button b{color:var(--brand);flex:none}
+  .opts[hidden]{display:none}
+  .chip{
+    font-size:14.5px;padding:10px 18px;border-radius:999px;cursor:pointer;font-weight:600;
+    border:1.5px solid #c3cafb;background:#eef0ff;color:#3b49d4;
+    box-shadow:0 1px 3px rgba(91,108,255,.18);
+  }
+  .chip:hover{background:#e2e6ff;border-color:#a9b2f7}
+  .chip:active{background:#d6dcff;border-color:#98a3f5;transform:scale(.97)}
+
+  /* 输入区：图片和文字在同一个框里（像 QQ 那样） */
+  form{padding:0 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}
+  .composer{display:flex;align-items:flex-end;gap:8px;padding:10px 4px 0}
+  #attach{
+    flex:none;width:38px;height:38px;border-radius:11px;border:1px solid var(--line);
+    background:#fff;font-size:17px;cursor:pointer;line-height:1;
+  }
+  .inputbox{
+    flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;
+    border:1px solid var(--line);border-radius:12px;background:#fbfbfd;padding:8px 10px;
+  }
+  .inputbox:focus-within{border-color:#c9d0ff;background:#fff}
+  #preview{display:flex;align-items:center;gap:8px}
+  #preview[hidden]{display:none}
+  #preview img{height:58px;width:58px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+  #preview button{
+    border:none;background:#f1f2f6;border-radius:999px;width:22px;height:22px;
+    cursor:pointer;color:var(--sub);font-size:14px;line-height:1;padding:0;
+  }
+  #input{
+    width:100%;border:none;background:transparent;outline:none;resize:none;
+    min-height:22px;max-height:120px;padding:0;font:inherit;line-height:1.5;
+  }
+  #send{
+    flex:none;height:38px;padding:0 16px;border:none;border-radius:11px;
+    background:var(--brand);color:#fff;font:inherit;font-weight:600;cursor:pointer;
+  }
+  #send:disabled{opacity:.45;cursor:default}
+  /* 底部说明：桌面一行摆平，手机自动折成两行，别占掉半屏 */
+  .foot{
+    display:flex;flex-wrap:wrap;justify-content:center;align-items:center;
+    gap:2px 12px;font-size:11px;color:var(--sub);text-align:center;
+    padding:8px 4px 0;line-height:1.5;
+  }
+  .foot span{white-space:nowrap}
+  .foot b{color:var(--warn);font-weight:600}
+  /* 顶栏「重新开始」：红色描边，和其他按钮区分开；确认态变实心红 */
+  .ghost.danger{border-color:#f0c9cb;color:#c9302c;background:#fff}
+  .ghost.danger:hover{border-color:#e59aa0;background:#fff7f7}
+  .ghost.danger.armed{
+    background:#e5484d;border-color:#e5484d;color:#fff;font-weight:600;
+    animation:pulse 1s infinite;
+  }
+  @keyframes pulse{50%{opacity:.72}}
+  /* 恢复上次对话时的分隔提示 */
+  .resume-tip{
+    text-align:center;font-size:11.5px;color:var(--sub);
+    padding:2px 0 10px;margin-bottom:8px;border-bottom:1px dashed var(--line);
+  }
+
+  /* 顶栏浮层（客服 / 更多） */
+  #contactMenu,#moreMenu{
+    position:absolute;top:54px;right:12px;z-index:30;min-width:250px;
+    background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;
+    box-shadow:0 12px 30px rgba(20,22,26,.14);
+  }
+  #contactMenu[hidden],#moreMenu[hidden]{display:none}
+  #contactMenu a,#contactMenu button,#moreMenu a,#moreMenu button{
+    display:block;width:100%;text-align:left;font:inherit;font-size:13px;
+    padding:9px 10px;border-radius:8px;color:var(--ink);text-decoration:none;
+    background:none;border:none;cursor:pointer;
+  }
+  #contactMenu a:hover,#contactMenu button:hover,
+  #moreMenu a:hover,#moreMenu button:hover{background:#f3f4f9}
+
+  /* AI 反问时给的快捷选项 */
+  .quickopts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .quickopts button{
+    font:inherit;font-size:13px;padding:7px 12px;border-radius:999px;cursor:pointer;
+    border:1px solid #e6c39d;background:#fff5e8;color:#a2652a;line-height:1.5;
+  }
+  .quickopts button:hover{background:#ffeeda;border-color:#d9a86f}
+  .quickopts button:active{transform:scale(.98)}
+
+  /* 图片放大查看 */
+  #chat a{color:var(--brand);text-decoration:underline;text-underline-offset:2px;word-break:break-all}
+  #chat a:active{opacity:.7}  #chat img{cursor:zoom-in}
+  #lightbox{
+    position:fixed;inset:0;z-index:200;background:rgba(10,12,18,.95);
+    display:grid;place-items:center;padding:14px;cursor:zoom-out;
+  }
+  #lightbox[hidden]{display:none}
+  #lightbox img{max-width:100%;max-height:100%;border-radius:8px;box-shadow:0 12px 48px rgba(0,0,0,.6)}
+
+  /* 选择消息模式 */
+  body.picking .pick{display:flex}
+  .pick{
+    display:none;align-items:center;justify-content:center;flex:none;
+    width:26px;height:26px;margin:0 6px;
+  }
+  .pick input{width:18px;height:18px;accent-color:var(--brand)}
+  body.picking .row{background:#f0f2ff;border-radius:10px;padding:4px 2px;cursor:pointer}
+  body.picking .row.on{background:#e2e6ff}
+  #pickBar{
+    position:fixed;left:0;right:0;bottom:0;z-index:150;display:none;
+    background:#fff;border-top:1px solid var(--line);padding:10px 12px;
+    box-shadow:0 -6px 20px rgba(20,22,26,.08);
+  }
+  body.picking #pickBar{display:block}
+  #pickBar .ln{font-size:12px;color:var(--sub);margin-bottom:8px;text-align:center}
+  #pickBar .bs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  #pickBar button{
+    font:inherit;font-size:13px;padding:8px 14px;border-radius:10px;cursor:pointer;
+    border:1px solid var(--line);background:#fff;color:var(--ink);
+  }
+  #pickBar button.main{background:var(--brand);color:#fff;border-color:var(--brand)}
+  body.picking form,body.picking .foot{display:none}
+  body.picking #chips{display:none}
+
+  /* 分享 / 预览浮层 */
+  #sheet{
+    position:fixed;inset:0;z-index:180;background:rgba(16,18,26,.55);
+    display:flex;align-items:flex-end;justify-content:center;
+  }
+  #sheet[hidden]{display:none}
+  #sheet .card{
+    background:#fff;width:100%;max-width:560px;border-radius:16px 16px 0 0;
+    padding:16px 16px 22px;max-height:90vh;overflow:auto;
+  }
+  #sheet h3{margin:0 0 10px;font-size:15px}
+  #sheet p{margin:0 0 12px;font-size:13px;color:var(--sub);line-height:1.6}
+  #sheet .linkbox{
+    font-size:12.5px;word-break:break-all;background:#f6f7fb;border:1px solid var(--line);
+    border-radius:10px;padding:10px;margin-bottom:12px;line-height:1.6;
+  }
+  #sheet .row2{display:flex;gap:8px}
+  #sheet .row2 button{
+    flex:1;font:inherit;font-size:14px;padding:11px;border-radius:11px;cursor:pointer;
+    border:1px solid var(--line);background:#fff;
+  }
+  #sheet .row2 button.main{background:var(--brand);color:#fff;border-color:var(--brand)}
+  #sheet img{width:100%;border:1px solid var(--line);border-radius:10px}
+
+  /* 留 QQ 卡片：聊天流里的一张系统卡（不是对话气泡），只给真人客服加好友用 */
+  .qq-card{
+    margin:16px 0 18px;padding:13px 14px;border-radius:14px;
+    background:#fffdf7;border:1.5px dashed #e0b07a;color:#3b2f24;
+    box-shadow:0 2px 8px rgba(180,130,70,.10);
+  }
+  .qq-card .qqh{font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px}
+  .qq-card .qqh span{font-size:16px;line-height:1}
+  .qq-card p{margin:6px 0 10px;font-size:12.5px;line-height:1.65;color:#7a6a58}
+  .qq-card p b,.qq-done b{color:#a2652a}
+  .qq-row{display:flex;gap:8px}
+  .qq-row input{
+    flex:1;min-width:0;padding:9px 11px;border:1px solid #e6c39d;border-radius:10px;
+    background:#fff;font:inherit;font-size:14px;outline:none;
+  }
+  .qq-row input:focus{border-color:#d79a5e;box-shadow:0 0 0 3px rgba(215,154,94,.14)}
+  .qq-row button{
+    flex:none;padding:0 16px;border:none;border-radius:10px;background:#c3803f;color:#fff;
+    font:inherit;font-size:14px;font-weight:600;cursor:pointer;
+  }
+  .qq-row button:disabled{opacity:.5;cursor:default}
+  .qq-err{font-size:12px;color:#c9302c;min-height:16px;margin-top:5px}
+  .qq-skip{
+    margin-top:2px;background:none;border:none;color:#9a8a76;font:inherit;font-size:12px;
+    cursor:pointer;padding:2px 0;text-decoration:underline;text-underline-offset:2px;
+  }
+  .qq-done{margin:0;font-size:13px;line-height:1.7;color:#5a4a38}
+  .qqlink{
+    margin-top:6px;background:none;border:none;padding:0;cursor:pointer;
+    font:inherit;font-size:11.5px;color:var(--brand);text-decoration:underline;text-underline-offset:2px;
+  }
+
+  /* 免费额度条：没留 QQ 时贴在输入框上方，随时能看到还能问几句 */
+  #qqQuota{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    margin:0 4px 9px;padding:7px 11px;border-radius:10px;
+    background:#fff8ee;border:1px solid #f0d3ac;
+    font-size:12px;line-height:1.5;color:#8a6534;
+  }
+  #qqQuota[hidden]{display:none}
+  #qqQuota b{color:#b45309}
+  #qqQuota .sp{flex:1}
+  #qqQuota button{
+    flex:none;font:inherit;font-size:12px;font-weight:600;padding:4px 11px;border-radius:999px;
+    border:none;background:#c3803f;color:#fff;cursor:pointer;
+  }
+  #qqQuota button:active{transform:scale(.97)}
+  #qqQuota.locked{background:#fff1f0;border-color:#f1c3bf;color:#8c3a36}
+  #qqQuota.locked b{color:#b0312b}
+  #qqQuota.locked button{background:#d0453f}
+  /* 额度用完：输入框锁住，点发送也不会偷偷发出去 */
+  body.qq-locked #input{color:#9a8a76;cursor:not-allowed}
+  body.qq-locked #attach{opacity:.5}
+  body.qq-locked #send{opacity:.4;cursor:not-allowed}
+  /* 锁住时那张卡要显眼一点 */
+  .qq-card.qq-gate{border-style:solid;border-color:#e3a24a;background:#fffaf2;box-shadow:0 3px 12px rgba(180,120,40,.14)}
+
+
+  /* ---------- 真人客服接管 ---------- */
+  /* 顶部绿条：客服接管后一直挂着，用户一眼知道现在是真人在回 */
+  #humanBar{
+    display:flex;gap:10px;align-items:center;padding:9px 15px;
+    background:#ecfdf3;border-top:1px solid #bfe6c8;border-bottom:1px solid #d6f2e1;
+    color:#0b6340;flex:none;
+  }
+  #humanBar[hidden]{display:none}
+  #humanBar .hb-dot{
+    width:8px;height:8px;flex:none;border-radius:50%;background:#16a34a;
+    box-shadow:0 0 0 4px rgba(22,163,74,.16);animation:hbpulse 1.5s infinite;
+  }
+  @keyframes hbpulse{50%{box-shadow:0 0 0 8px rgba(22,163,74,.05)}}
+  #humanBar b{display:block;font-size:13px;line-height:1.35}
+  #humanBar .hb-sub{display:block;font-size:11.5px;color:#3f7a5c;line-height:1.4}
+  /* 聊天流里的系统提示（接管/交还），不是气泡 */
+  .sysnote{margin:14px 0;text-align:center;font-size:12px;color:#78838f}
+  .sysnote span{
+    display:inline-block;max-width:88%;background:rgba(255,255,255,.88);
+    border:1px dashed #cfd6e2;border-radius:999px;padding:4px 13px;line-height:1.5;
+  }
+  /* 真人客服的气泡：绿色，一眼和 AI 分开 */
+  .row.human .bubble{
+    background:#eafaf0;color:#14532d;border:1.5px solid #8fd3ac;
+    border-top-left-radius:6px;box-shadow:0 2px 0 rgba(60,150,100,.14);
+  }
+  .row.human .bubble::before{
+    content:"";position:absolute;left:-6px;top:14px;width:10px;height:10px;
+    background:#eafaf0;border-left:1.5px solid #8fd3ac;border-bottom:1.5px solid #8fd3ac;
+    transform:rotate(45deg);
+  }
+  .row.human .ava{background:#0f9d58;color:#fff;font-size:13px;font-weight:700}
+  .hb-tag{
+    display:inline-block;font-size:10.5px;font-weight:600;color:#0b6340;
+    background:#d8f3e3;border-radius:5px;padding:0 6px;margin-bottom:5px;
+  }
+
+  /* 窄屏：顶栏三个按钮，压一压 */
+  @media (max-width:480px){
+    .meta span{display:none}
+    .ghost{padding:6px 9px;font-size:12px}
+    header{gap:6px;padding:10px 12px}
+  }
+
+  /* ---------- 小助手介绍栏（只在宽屏出现） ---------- */
+  .rail-brand{display:flex;align-items:center;gap:12px}
+  .rail-brand img{
+    width:54px;height:54px;border-radius:17px;object-fit:cover;flex:none;
+    border:2px solid #fff;box-shadow:0 4px 12px rgba(160,120,70,.22);
+  }
+  .rail-brand b{display:block;font-size:19px;line-height:1.25}
+  .rail-brand span{display:block;font-size:11.5px;color:#9a8a76;margin-top:3px}
+  .rail-lead{margin:14px 0 2px;font-size:13px;line-height:1.75;color:#5f564c}
+  .rail-block{margin-top:14px;padding-top:14px;border-top:1px dashed #e8ddcc}
+  .rail-block h4{
+    margin:0 0 9px;font-size:11.5px;font-weight:700;letter-spacing:.1em;color:#a5733a;
+    display:flex;align-items:center;gap:6px;
+  }
+  .rail-block h4::before{content:"";width:4px;height:11px;border-radius:2px;background:#e0b07a}
+  .rail-block ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+  .rail-block li{position:relative;padding-left:13px;font-size:12.5px;line-height:1.55;color:#4d463e}
+  .rail-block li::before{content:"·";position:absolute;left:2px;top:0;color:#c3803f;font-weight:700}
+  .rail-steps{margin:0;padding:0;list-style:none;counter-reset:st;display:flex;flex-direction:column;gap:9px}
+  .rail-steps li{position:relative;padding-left:26px;font-size:12.5px;line-height:1.55;color:#4d463e}
+  .rail-steps li::before{
+    counter-increment:st;content:counter(st);position:absolute;left:0;top:1px;
+    width:18px;height:18px;border-radius:50%;background:#eef0ff;color:#3b49d4;
+    font-size:11px;font-weight:700;display:grid;place-items:center;
+  }
+  .rail-steps li b{color:#201d19}
+  .rail-hours{margin:-2px 0 9px;font-size:11.5px;color:#8f8375}
+  .rail-block-contact{display:flex;flex-direction:column;gap:7px}
+  .rail-block-contact a,.rail-block-contact button{
+    display:block;font:inherit;font-size:12.5px;line-height:1.4;text-align:left;
+    padding:8px 11px;border-radius:10px;border:1px solid #ecdcc6;background:#fffdf8;
+    color:#5a4632;text-decoration:none;cursor:pointer;
+    transition:background .15s,border-color .15s;
+  }
+  .rail-block-contact a:hover,.rail-block-contact button:hover{background:#fff6e8;border-color:#dcb787}
+  .rail-block-contact a:active,.rail-block-contact button:active{transform:scale(.99)}
+  .rail-foot{margin:auto 0 0;padding-top:16px;font-size:11px;line-height:1.65;color:#a09484}
+
+  /* ---------- 桌面（≥1100px，覆盖 24/27 寸 1080p、2K 及 80% 缩放的宽视口） ---------- */
+  @media (min-width:1100px){
+    body{
+      background:
+        radial-gradient(1000px 680px at 8% 6%, #fff7ea 0%, rgba(255,247,234,0) 62%),
+        radial-gradient(900px 620px at 94% 96%, #eef1ff 0%, rgba(238,241,255,0) 60%),
+        #f4f5fa;
+    }
+    #shell{max-width:1280px;gap:26px;padding:26px}
+    #app{
+      height:100%;flex:1 1 auto;width:auto;min-width:0;max-width:900px;
+      border-radius:22px;overflow:hidden;
+      border:1px solid rgba(120,100,80,.10);
+      box-shadow:0 30px 70px rgba(30,32,44,.12),0 2px 8px rgba(30,32,44,.05);
+    }
+    #rail{
+      display:flex;flex-direction:column;flex:0 0 320px;width:320px;min-width:0;
+      height:100%;overflow:auto;padding:24px 22px;border-radius:22px;
+      background:linear-gradient(180deg,#fffdf9 0%,#fdf7ef 100%);
+      border:1px solid rgba(160,130,95,.16);
+      box-shadow:0 18px 50px rgba(30,32,44,.07);
+    }
+    #rail::-webkit-scrollbar{width:8px}
+    #rail::-webkit-scrollbar-thumb{background:#e3d6c2;border-radius:8px}
+
+    header{padding:14px 20px;gap:12px}
+    .avatar{width:38px;height:38px;border-radius:12px;font-size:16px}
+    .meta b{font-size:15.5px}
+    .meta span{font-size:12px}
+    .ghost{padding:8px 14px;font-size:13px}
+    #contactMenu,#moreMenu{top:64px;right:18px;min-width:270px}
+
+    main{padding:22px 26px 10px;scrollbar-width:thin;scrollbar-color:#d9dbe6 transparent}
+    main::-webkit-scrollbar{width:10px}
+    main::-webkit-scrollbar-thumb{
+      background:#d9dbe6;border-radius:8px;border:3px solid transparent;background-clip:content-box;
+    }
+    .row{gap:10px;margin-bottom:16px}
+    .ava{width:38px;height:38px}
+    .bubble{max-width:min(84%,640px);padding:12px 16px;font-size:15.5px;line-height:1.7}
+
+    #chips{padding:12px 20px 14px;gap:10px}
+    #chips .chip{padding:10px 20px;font-size:14.5px}
+
+    form{padding:0 18px 10px}
+    .composer{padding:10px 2px 0;gap:10px;width:100%;max-width:820px;margin:0 auto}
+    #attach{width:42px;height:42px}
+    .inputbox{padding:9px 12px;border-radius:13px}
+    #input{font-size:15.5px}
+    #send{height:42px;padding:0 20px;font-size:15px}
+    #qqQuota{max-width:820px;margin:0 auto 10px}
+    .foot{max-width:820px;margin:0 auto}
+
+    /* 选择消息导出时，底部操作条跟着聊天卡走，别横跨整个屏幕 */
+    #pickBar{
+      position:absolute;left:0;right:0;bottom:0;
+      border-radius:0 0 22px 22px;box-shadow:0 -10px 30px rgba(20,22,26,.10);
+    }
+  }
+
+  /* 27 寸 2K / 更宽的窗口：再放宽一点，但气泡仍压在 640px 内保证可读 */
+  @media (min-width:1500px){
+    #shell{max-width:1380px;gap:30px;padding:30px}
+    #rail{flex:0 0 340px;width:340px;padding:26px 24px}
+    #app{max-width:960px}
+    main{padding:26px 34px 10px}
+    .composer,.foot{max-width:880px}
+  }
+
+  /* 24 寸 1080p、27 寸 2K（1920/2400/2560 宽）：外壳再放宽一档，聊天卡用满观感 */
+  @media (min-width:1900px){
+    #shell{max-width:1520px;padding:30px;gap:30px}
+    #rail{flex:0 0 340px;width:340px}
+    #app{max-width:1100px}
+    main{padding:26px 36px 10px}
+    .bubble{max-width:min(84%,660px);font-size:16px}
+    header{padding:16px 22px}
+    .meta b{font-size:16px}
+    .composer,.foot,#qqQuota{max-width:960px}
+  }
+
+  /* ---------- 手机（iPhone 14 Pro 393×852 一类）：安全区 + 44px 点击区 + 输入不缩放 ---------- */
+  @media (max-width:480px){
+    header{padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+    .meta b{font-size:14px}
+    .ghost{padding:8px 11px;font-size:12px}
+    main{padding:14px 12px 6px}
+    .row{gap:7px;margin-bottom:12px}
+    .bubble{padding:10px 12px;max-width:85%}
+
+    #chips{padding:8px 12px 10px;gap:8px}
+    #chips .chip{
+      display:inline-flex;align-items:center;justify-content:center;
+      min-height:44px;padding:10px 16px;font-size:15px;
+    }
+    #chips .chip-hint{font-size:12px;padding-top:0}
+
+    form{padding:0 10px calc(8px + env(safe-area-inset-bottom))}
+    .composer{gap:7px;padding:8px 0 0}
+    #attach{width:44px;height:44px;font-size:18px;border-radius:13px}
+    .inputbox{border-radius:13px;padding:9px 11px}
+    #input{font-size:16px;line-height:1.45;min-height:24px;max-height:120px}
+    #send{height:44px;padding:0 16px;font-size:15px;border-radius:13px}
+
+    #qqQuota{margin:0 2px 8px;padding:6px 10px;font-size:12px;border-radius:9px}
+    #qqQuota button{padding:6px 12px;font-size:12px;min-height:30px}
+    .foot{font-size:10.5px;gap:1px 10px;padding:6px 2px 0;line-height:1.5}
+
+    .qq-row input{font-size:16px}
+    .qq-card{padding:12px;margin:14px 0 16px}
+  }
+</style>
+</head>
+<body>
+<div id="shell">
+<aside id="rail" aria-label="关于小助手">
+  <div class="rail-brand">
+    <img src="/shots/avatar-assistant.jpg" alt="小助手头像" />
+    <div><b>小助手</b><span>小助手 · 示例AI 智能客服</span></div>
+  </div>
+  <p class="rail-lead">装不上、报错看不懂？把截图发过来，小助手一步一步陪你装到能用。</p>
+
+  <div class="rail-block">
+    <h4>可以问这些</h4>
+    <ul>
+      <li>PS 安装包打不开 / 装完没反应</li>
+      <li>插件登录不上 / 功能不生效</li>
+      <li>云平台乙注册、租卡与配置</li>
+      <li>版本兼容、退款该找谁</li>
+    </ul>
+  </div>
+
+  <div class="rail-block">
+    <h4>三步搞定</h4>
+    <ol class="rail-steps">
+      <li><b>发截图</b>：报错或卡住的那一步</li>
+      <li><b>跟着做</b>：小助手一次只给一步</li>
+      <li><b>留 QQ</b>：搞不定让真人客服加你</li>
+    </ol>
+  </div>
+
+  <div class="rail-block rail-block-contact">
+    <h4>真人客服</h4>
+    <p class="rail-hours">每天 12:00–24:00 在线</p>
+    <a href="https://example.com/contact" target="_blank" rel="noopener">QQ 1000000002 · 客服乙</a>
+    <a href="https://example.com/contact" target="_blank" rel="noopener">QQ 1000000001 · 客服甲（买前咨询）</a>
+    <button type="button" id="railWx">微信 demo_contact · 点击复制</button>
+  </div>
+
+  <p class="rail-foot">AI 可能答错，版本兼容与退款以官方为准。<br>对话与截图会被记录，仅用于改进服务。</p>
+</aside>
+<div id="app">
+  <header>
+    <div class="avatar">AI</div>
+    <div class="meta">
+      <b id="title">示例AI 智能客服</b>
+      <span>一步一步陪你装 · 截图直接发我</span>
+    </div>
+    <button class="ghost danger" id="restartBtn" type="button">重新开始</button>
+    <button class="ghost" id="contact" type="button" hidden>客服</button>
+    <button class="ghost" id="more" type="button">分享</button>
+  </header>
+  <div id="moreMenu" hidden>
+    <button type="button" id="shareAll">分享给客服（生成链接）</button>
+    <button type="button" id="pickMode">选择消息导出…</button>
+    <button type="button" id="exportJson">导出为 JSON</button>
+  </div>
+  <div id="contactMenu" hidden>
+    <button type="button" id="qqMenu">留个 QQ，让真人客服加我</button>
+    <a href="https://example.com/contact" target="_blank" rel="noopener">QQ · 客服乙 1000000002</a>
+    <a href="https://example.com/contact" target="_blank" rel="noopener">QQ · 客服甲 1000000001（买前咨询/优惠）</a>
+    <button type="button" id="copyWx">微信 demo_contact · 点击复制</button>
+  </div>
+  <div id="lightbox" hidden><img id="lightboxImg" alt="图片放大" /></div>
+  <div id="pickBar" hidden>
+    <div class="ln" id="pickCount">已选 0 条</div>
+    <div class="bs">
+      <button type="button" id="pickAll">全选</button>
+      <button type="button" id="pickShare" class="main">分享这几条</button>
+      <button type="button" id="pickImg">导出图片</button>
+      <button type="button" id="pickCopy">复制文字</button>
+      <button type="button" id="pickExit">取消</button>
+    </div>
+  </div>
+  <div id="sheet" hidden><div class="card" id="sheetCard"></div></div>
+
+  <main id="chat" aria-live="polite"></main>
+
+  <div id="chips"></div>
+
+  <!-- 真人客服接管：客服在后台点「接管」后这里会亮起来 -->
+  <div id="humanBar" hidden>
+    <span class="hb-dot"></span>
+    <div class="hb">
+      <b id="humanBarTitle">真人客服正在为您服务</b>
+      <span class="hb-sub" id="humanBarSub">小助手先退到一边，您直接打字发给她就行</span>
+    </div>
+  </div>
+
+  <form id="composer">
+    <div id="qqQuota" hidden>
+      <span id="qqQuotaText"></span>
+      <span class="sp"></span>
+      <button type="button" id="qqQuotaBtn">留个 QQ</button>
+    </div>
+    <div class="composer">
+      <button type="button" id="attach" title="发送截图">📷</button>
+      <div class="inputbox">
+        <div id="preview" hidden>
+          <img id="previewImg" alt="要发送的截图" />
+          <button type="button" id="clearImg" aria-label="取消截图">×</button>
+        </div>
+        <textarea id="input" rows="1" placeholder="说你卡在哪，截图可直接粘贴"></textarea>
+      </div>
+      <button id="send" type="submit">发送</button>
+    </div>
+    <div class="foot">
+      <span>AI 可能答错。<b>版本兼容与退款以官方为准</b>。</span>
+      <span>对话与截图会被记录，仅用于改进服务。</span>
+      <button type="button" class="qqlink" id="qqOpen">留个 QQ，让真人客服加我</button>
+    </div>
+  </form>
+  <input type="file" id="file" accept="image/*" hidden />
+</div>
+</div>
+
+<script>
+/* ====== 配置区：改成你自己的就行 ====== */
+const CONFIG = {
+  PRODUCT_NAME: '示例AI 智能客服',
+  WELCOME: '示例AI 智能客服，**小助手** (｡•̀ᴗ-)✧\n叫 **小助手** 就成。\n\n您现在哪种情况？先说一句，本助手好知道从哪儿接：',
+
+  // 开场三选一（点一下就直接发出去；和后面每轮 AI 反问的选项长得一模一样）
+  OPTIONS: [
+    '我第一次来，想了解一下',
+    '我已经买了，有一些问题',
+    '我很早以前就买了，现在重新开始用',
+  ],
+
+  // 右上角「联系客服」：true 显示，null 隐藏。三个联系方式写在下面的 #contactMenu 里。
+  CONTACT: true,
+};
+/* ==================================== */
+
+const $ = (s) => document.querySelector(s);
+/* 会话 ID：同一台设备固定一段对话，刷新 / 重开链接都接着上一段。
+   以前只把 sid 藏在聊天记录里（exampleai_chat_v1），记录一被清、或者页面根本没来得及存，
+   刷新就会重新生成一个 sid —— 后台看着就是「同一台设备又开了一个新对话」。
+   现在 sid 单独存一份（localStorage + cookie 双写），一进页面就落盘，不等第一句话。 */
+const LS_KEY = 'exampleai_chat_v1';   // 聊天记录（图片只留占位）
+const SID_KEY = 'exampleai_sid_v1';   // 只存会话 ID：记录清了也不换对话
+const DID_KEY = 'exampleai_did_v1';   // 设备 ID：服务端靠它把同一台设备的记录并起来
+const COOKIE_SID = 'exampleai_sid';
+const COOKIE_DID = 'exampleai_did';
+const SID_RE = /^[0-9a-zA-Z_-]{6,64}$/;
+
+function readCookie(name) {
+  try {
+    for (const part of String(document.cookie || '').split(';')) {
+      const i = part.indexOf('=');
+      if (i < 0) continue;
+      if (part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+    }
+  } catch {}
+  return '';
+}
+function writeCookie(name, val) {
+  try { document.cookie = name + '=' + encodeURIComponent(val) + '; Path=/; Max-Age=31536000; SameSite=Lax'; } catch {}
+}
+function dropCookie(name) {
+  try { document.cookie = name + '=; Path=/; Max-Age=0'; } catch {}
+}
+const newId = () => (globalThis.crypto?.randomUUID?.() || ('s' + Date.now() + Math.random().toString(16).slice(2)));
+
+function readSaved() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    return (d && Array.isArray(d.messages) && d.messages.length) ? d : null;
+  } catch { return null; }
+}
+const SAVED = readSaved();
+const URL_SID = (() => {
+  try { const v = new URLSearchParams(location.search).get('s'); return SID_RE.test(v || '') ? v : ''; }
+  catch { return ''; }
+})();
+// 优先级：链接里的 ?s= → 单独存的 sid → 服务端 cookie → 上次对话里的 session → 新建
+const SESSION = (() => {
+  let stored = '';
+  try { stored = localStorage.getItem(SID_KEY) || ''; } catch {}
+  const pick = [URL_SID, stored, readCookie(COOKIE_SID), SAVED?.session].find((v) => SID_RE.test(v || ''));
+  return pick || newId();
+})();
+// 立刻落盘：cookie + localStorage 双保险，第一句话之前就钉住
+writeCookie(COOKIE_SID, SESSION);
+try { localStorage.setItem(SID_KEY, SESSION); } catch {}
+const DEVICE = (() => {
+  let did = '';
+  try { did = localStorage.getItem(DID_KEY) || ''; } catch {}
+  if (!SID_RE.test(did)) did = readCookie(COOKIE_DID);
+  if (!SID_RE.test(did)) did = newId();
+  writeCookie(COOKIE_DID, did);
+  try { localStorage.setItem(DID_KEY, did); } catch {}
+  return did;
+})();
+
+/* 访客随机身份：一个浏览器固定一个 ID + 一个颜色（头像用首字 + 纯色圆） */
+const USER = (() => {
+  const KEY = 'exampleai_user_v1';
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s && s.name && s.color) return s;
+  } catch {}
+  const COLORS = ['#c98a4c', '#7a9e7e', '#6b7fd7', '#c96b8a', '#8a7ac9', '#4f9ea8', '#b5763f', '#8c8f99'];
+  const u = {
+    name: '用户' + Math.floor(10000 + Math.random() * 89999),
+    color: COLORS[Math.floor(Math.random() * COLORS.length)],
+  };
+  try { localStorage.setItem(KEY, JSON.stringify(u)); } catch {}
+  return u;
+})();
+const chat = $('#chat'), input = $('#input'), sendBtn = $('#send'), chips = $('#chips');
+const fileInput = $('#file'), preview = $('#preview'), previewImg = $('#previewImg');
+// 手机上写「直接粘贴」就好，别让用户去找 Ctrl+V
+const ASK_PH = matchMedia('(hover:none)').matches
+  ? '说你卡在哪，截图可直接粘贴'
+  : '说你卡在哪，截图可直接 Ctrl+V 粘贴';
+
+$('#title').textContent = CONFIG.PRODUCT_NAME;
+if (CONFIG.CONTACT) {
+  const btn = $('#contact'), menu = $('#contactMenu');
+  btn.hidden = false;
+  btn.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; });
+  menu.addEventListener('click', (e) => e.stopPropagation());
+  menu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { menu.hidden = true; }));
+  document.addEventListener('click', () => { menu.hidden = true; });
+  const wx = $('#copyWx');
+  if (wx) wx.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText('demo_contact'); toast('微信号已复制：demo_contact'); }
+    catch { prompt('复制微信号：', 'demo_contact'); }
+    menu.hidden = true;
+  });
+}
+
+/* 桌面介绍栏里的微信：点一下就复制 */
+{
+  const railWx = $('#railWx');
+  if (railWx) railWx.addEventListener('click', async () => {
+    const ok = await copyText('demo_contact');
+    toast(ok ? '微信号已复制：demo_contact' : '复制失败，微信号是 demo_contact');
+  });
+}
+
+/* ---------- 留 QQ：只给真人客服加好友，不登录、不要密码 ---------- */
+const QQ_KEY = 'exampleai_qq_v1';
+const QQ_SKIP_KEY = 'exampleai_qq_skip_v1';
+let QQ_SAVED = (() => { try { return localStorage.getItem(QQ_KEY) || ''; } catch { return ''; } })();
+
+/* 免费额度：没留 QQ 的访客只能问 FREE_TURNS 句（服务端说了算，这里只管显示和拦输入）。
+   QQ_LEFT：还能问几句；null = 还不知道；-1 = 不限（留过 QQ / 真人接管中）。
+   QQ_GATE：true = 免费句数用完，输入框锁住、必须先把 QQ 留下。 */
+let QQ_LIMIT = 3;
+let QQ_LEFT = null;
+let QQ_GATE = false;
+let QQ_LOCKED_UI = false;   // 上一次画的时候是不是锁住状态（只在切换时重画卡，别每次轮询都抢焦点）
+
+function qqCardEl() { return document.getElementById('qqCard'); }
+function removeQQCard() { const el = qqCardEl(); if (el) el.remove(); }
+
+/** 画一张「留 QQ」卡片；force=true 是用户主动点进来的，会滚动+聚焦；gate=true 是额度用完的强制卡（没有"先不填"） */
+function renderQQCard(force, gate) {
+  if (QQ_SAVED && !force) return;
+  const locked = gate === undefined ? QQ_GATE : !!gate;
+  let el = qqCardEl();
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'qqCard';
+    el.className = 'qq-card';
+    chat.appendChild(el);
+  }
+  el.classList.toggle('qq-gate', locked);
+  el.innerHTML =
+    (locked
+      ? '<div class="qqh"><span>🔒</span>免费 ' + QQ_LIMIT + ' 句问完啦，留个真实 QQ 就能接着问</div>' +
+        '<p>客服 <b>12:00–24:00</b> 在线，加您是为了把没弄完的事接着弄完。只用来加好友，<b>不会登录您的 QQ，也不需要密码</b>。</p>'
+      : '<div class="qqh"><span>📮</span>先留个真实 QQ，真人客服好加您</div>' +
+        '<p><b>请一定填真实 QQ</b>——客服就靠这个加您，填错了就联系不上了。只用来加好友，<b>不会登录您的 QQ，也不需要密码</b>。</p>') +
+    '<div class="qq-row"><input id="qqInput" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="真实 QQ 号（5–12 位数字）" />' +
+    '<button type="button" id="qqSave">' + (QQ_SAVED ? '更新' : (locked ? '留 QQ 继续问' : '留下 QQ 开始')) + '</button></div>' +
+    '<div class="qq-err" id="qqErr"></div>' +
+    (locked ? '' : '<button type="button" class="qq-skip" id="qqSkip">先不填，直接问（客服可能联系不上您）</button>');
+  const inputEl = document.getElementById('qqInput');
+  if (QQ_SAVED) inputEl.value = QQ_SAVED;
+  inputEl.oninput = () => { inputEl.value = inputEl.value.replace(/\D/g, '').slice(0, 12); };
+  inputEl.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); saveQQ(); } };
+  document.getElementById('qqSave').onclick = () => saveQQ();
+  const skip = document.getElementById('qqSkip');
+  if (skip) skip.onclick = () => {
+    try { localStorage.setItem(QQ_SKIP_KEY, '1'); } catch {}
+    removeQQCard();
+    toast('好，需要的时候点下面「留个 QQ」就行');
+  };
+  if (force) {
+    scroll();
+    setTimeout(() => inputEl.focus(), 80);
+  }
+}
+
+/** 把额度状态画到界面上：额度条 + 锁不锁输入框 + 该不该弹卡 */
+function applyQuota() {
+  if (QQ_SAVED) { QQ_LEFT = -1; QQ_GATE = false; }
+  if (HUMAN_ON) QQ_GATE = false;                        // 真人接管中不限句数
+  if (QQ_LEFT !== null && QQ_LEFT <= 0 && !QQ_SAVED && !HUMAN_ON) QQ_GATE = true;
+  const locked = QQ_GATE && !QQ_SAVED && !HUMAN_ON;
+
+  document.body.classList.toggle('qq-locked', locked);
+  if (input) input.disabled = locked;
+  if (locked) {
+    input.placeholder = '先留个真实 QQ，就能接着问…';
+    sendBtn.disabled = true;
+    chips.innerHTML = '';
+  } else if (input) {
+    input.placeholder = HUMAN_ON ? '直接发给真人客服…' : ASK_PH;
+    sendBtn.disabled = busy;
+  }
+
+  const bar = document.getElementById('qqQuota');
+  const txt = document.getElementById('qqQuotaText');
+  const btn = document.getElementById('qqQuotaBtn');
+  const showBar = !!bar && !QQ_SAVED && !HUMAN_ON && QQ_LIMIT > 0 && QQ_LEFT !== null && QQ_LEFT >= 0;
+  if (bar) {
+    bar.hidden = !showBar;
+    if (showBar) {
+      const out = QQ_LEFT <= 0;
+      bar.classList.toggle('locked', out);
+      if (txt) txt.innerHTML = out
+        ? '免费 <b>' + QQ_LIMIT + '</b> 句问完了 · <b>留个真实 QQ 才能接着问</b>'
+        : '还能免费问 <b>' + QQ_LEFT + '</b> 句 · 留个 QQ 后不限次数';
+      if (btn) btn.textContent = out ? '马上留 QQ' : '留个 QQ';
+    }
+  }
+  // 额度用完：把卡递到眼前（已经有普通卡就换成强制卡；只在状态切换时重画一次）
+  if (locked !== QQ_LOCKED_UI) {
+    QQ_LOCKED_UI = locked;
+    const el = qqCardEl();
+    if (locked && (!el || !el.classList.contains('qq-gate'))) renderQQCard(true, true);
+  }
+}
+
+async function saveQQ() {
+  const inputEl = document.getElementById('qqInput');
+  if (!inputEl) return;
+  const qq = inputEl.value.replace(/\D/g, '').trim();
+  const err = document.getElementById('qqErr');
+  const btn = document.getElementById('qqSave');
+  if (!/^[1-9]\d{4,11}$/.test(qq)) {
+    if (err) err.textContent = '填 5–12 位数字的 QQ 号就行（不用密码）';
+    inputEl.focus();
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = '提交中…';
+  try {
+    const r = await fetch('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sid: SESSION, qq, did: DEVICE }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || '没存上，稍后再试');
+    QQ_SAVED = qq;
+    QQ_GATE = false;
+    QQ_LEFT = -1;                     // 留了 QQ 就不限句数了
+    try { localStorage.setItem(QQ_KEY, qq); localStorage.removeItem(QQ_SKIP_KEY); } catch {}
+    const el = qqCardEl();
+    if (el) {
+      el.classList.remove('qq-gate');
+      el.innerHTML = '<div class="qqh"><span>✅</span>已记下 QQ ' + qq + '</div>' +
+        '<p class="qq-done">真人客服（<b>12:00–24:00</b> 在线）会加您，只用来加好友，<b>不会登录您的 QQ、也不需要密码</b>。' +
+        '<br>想改就点页面下面「已留 QQ」那一行。</p>' +
+        '<button type="button" class="qq-skip" id="qqClose">知道了，接着问</button>';
+      document.getElementById('qqClose').onclick = () => removeQQCard();
+    }
+    updateQQEntry();
+    applyQuota();
+    toast('已收到，客服上线后会加您');
+    if (!matchMedia('(hover:none)').matches) input.focus();
+    scroll();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = '留下';
+    if (err) err.textContent = e.message || '没存上，稍后再试';
+  }
+}
+
+function updateQQEntry() {
+  const text = QQ_SAVED ? '已留 QQ ' + QQ_SAVED + '（点这里修改）' : '留个 QQ，让真人客服加我';
+  const open = document.getElementById('qqOpen');
+  if (open) open.textContent = text;
+  const mi = document.getElementById('qqMenu');
+  if (mi) mi.textContent = text;
+}
+
+/** 新用户一进来就递 QQ 卡：这是第一屏，不是聊两轮才弹 */
+function showQQFirstScreen() {
+  if (QQ_SAVED) return;
+  let skip = false;
+  try { skip = localStorage.getItem(QQ_SKIP_KEY) === '1'; } catch {}
+  if (skip) return;
+  renderQQCard(false);
+}
+
+/** 聊到第二轮、用户还没留 QQ 时，自动递一张卡（只递一次；用户关掉就不再自动弹） */
+function maybeShowQQCard() {
+  if (QQ_SAVED) return;
+  if (HUMAN_ON) return;   // 真人已经在聊了，别再递 QQ 卡
+  if (QQ_GATE) return;    // 已经是被额度锁住的状态，卡在那儿摆着了
+  if (QQ_LEFT !== null && QQ_LEFT <= 0) return;   // 额度用完了：交给 applyQuota 弹强制卡，别先弹普通卡
+  if (qqCardEl()) return;
+  let skip = false;
+  try { skip = localStorage.getItem(QQ_SKIP_KEY) === '1'; } catch {}
+  if (skip) return;
+  if (history.filter((m) => m.role === 'user').length >= 2) {
+    // 用户本来就停在底部才滚下去给他看；正在往上翻旧消息就不打扰
+    const atBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 200;
+    renderQQCard(false);
+    if (atBottom) scroll();
+  }
+}
+
+{
+  const open = document.getElementById('qqOpen');
+  if (open) open.addEventListener('click', () => renderQQCard(true));
+  const mi = document.getElementById('qqMenu');
+  if (mi) mi.addEventListener('click', () => {
+    const menu = document.getElementById('contactMenu');
+    if (menu) menu.hidden = true;
+    renderQQCard(true);
+  });
+  const qb = document.getElementById('qqQuotaBtn');
+  if (qb) qb.addEventListener('click', () => renderQQCard(true, QQ_GATE));
+}
+updateQQEntry();
+
+/* ---------- 复制：优先剪贴板 API，失败退回 execCommand ---------- */
+async function copyText(text) {
+  if (!text) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { /* 继续走兜底 */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch { return false; }
+}
+
+/* 从页面上的气泡取文字：包含开场白、已渲染的回复，跳过按钮 */
+function rowsToMessages() {
+  const out = [];
+  for (const row of document.querySelectorAll('#chat .row')) {
+    const b = row.querySelector('.bubble');
+    if (!b) continue;
+    const clone = b.cloneNode(true);
+    clone.querySelectorAll('.tools, .opts, label.pick').forEach((n) => n.remove());
+    const hasImg = !!clone.querySelector('img');
+    let txt = clone.innerText.trim();
+    if (hasImg) txt = (txt ? txt + '\n' : '') + '［截图］';
+    if (!txt) continue;
+    out.push({ role: row.classList.contains('me') ? 'user' : (row.classList.contains('human') ? 'human' : 'ai'), text: txt, row });
+  }
+  return out;
+}
+const domTranscript = () => rowsToMessages().map((m) => (m.role === 'user' ? '我：' : m.role === 'human' ? '客服：' : 'AI：') + m.text).join('\n\n');
+
+async function doCopyAll() {
+  const text = domTranscript() || plainTranscript();
+  if (!text) return toast('还没有对话');
+  const ok = await copyText(text);
+  if (ok) toast(`已复制 ${text.length} 字`);
+  else toast('复制失败，长按选中文字手动复制');
+}
+
+/* ---------- 更多菜单：复制 / 导出 ---------- */
+{
+  const btn = $('#more'), menu = $('#moreMenu');
+  btn.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; });
+  menu.addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('click', () => { menu.hidden = true; });
+
+  $('#shareAll').addEventListener('click', () => { menu.hidden = true; shareToServer(); });
+  $('#pickMode').addEventListener('click', () => { menu.hidden = true; enterPick(); });
+  $('#exportJson').addEventListener('click', () => { menu.hidden = true; exportJson(); });
+}
+
+/* 顶栏「分享」按钮走的是同一个菜单（#more → #moreMenu） */
+
+/* ---------- 点图片放大查看 ---------- */
+{
+  const lb = $('#lightbox'), lbImg = $('#lightboxImg');
+  document.addEventListener('click', (e) => {
+    const img = e.target.closest('#chat img');
+    if (img) { e.preventDefault(); lbImg.src = img.src; lb.hidden = false; }
+  });
+  lb.addEventListener('click', () => { lb.hidden = true; lbImg.src = ''; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') lb.hidden = true; });
+}
+
+let history = [];        // [{role, content, t}]
+let pendingImage = null; // dataURL
+let busy = false;
+let noFocus = false;   // 点选项/触屏发送时不抢焦点（避免手机弹输入法）
+const STARTED_AT = Date.now();
+
+/* ---------- 渲染 ---------- */
+function md(text) {
+  let s = String(text)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // 容错：模型有时会输出全角括号，先归一成半角，否则图片/链接都渲染不出来
+  s = s.replace(/\]（/g, '](').replace(/(\]\([^)（）\s]+)）/g, '$1)');
+  // 图片：只允许站内 /shots/ 或 https 链接，其他一律丢掉（防注入）
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => {
+    if (!/^\/shots\/(?!.*\.\.)[\w.\-\/]+$/.test(src) && !/^https:\/\//.test(src)) return '';
+    return `<img src="${src}" alt="${alt.replace(/"/g, '')}" loading="lazy">`;
+  });
+  // markdown 链接 [文字](地址)：支持站内 /go/xxx 和 https
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, href) => {
+    const h = href.replace(/&amp;/g, '&');
+    if (!/^(https?:\/\/|\/)/.test(h)) return text;
+    return `<a href="${h}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  });
+  // 裸链接自动变成可点（用户不用手动复制）
+  s = s.replace(/(^|[\s（(：:，,、])(https?:\/\/[^\s<>"）)】]+)/g,
+    (m, pre, u) => `${pre}<a href="${u.replace(/&amp;/g, '&')}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+  // 不带 http:// 的域名也要能点（vip.example.com 这种）：
+  // 只在"标签之外的文字"里替换，避免把已经生成的 <a href> 套娃
+  s = s.split(/(<[^>]*>)/).map((seg, i) => {
+    if (i % 2 === 1) return seg; // 奇数是标签，跳过
+    return seg.replace(
+      /(?<![\w./@-])((?:[a-zA-Z0-9-]+\.)+(?:com|cn|top|net|org|io|cc|xyz|link|site|shop|club|vip))(\/[^\s<>"）)】]*)?/g,
+      (m, host, path) => `<a href="https://${host}${path || ''}" target="_blank" rel="noopener noreferrer">${host}${path || ''}</a>`
+    );
+  }).join('');
+  // 联系号码：点一下直接复制（只认这几个已知号，避免误伤别的数字）
+  s = s.replace(/\b(1000000001|1000000002|1000000003|1000000004)\b/g,
+    (m) => `<button type="button" class="chip-copy" data-copy="${m}" title="点击复制">${m}</button>`);
+  s = s.replace(/\b(demo_contact)\b/g,
+    (m) => `<button type="button" class="chip-copy" data-copy="${m}" title="点击复制微信号">${m}</button>`);
+  return s
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+function addRow(role, html) {
+  const isUser = role === 'user';
+  const isHuman = role === 'human';
+  const row = document.createElement('div');
+  row.className = 'row ' + (isUser ? 'me' : isHuman ? 'human' : 'bot');
+
+  // 头像：AI 用小助手头像（左），用户用"随机 ID + 纯色底 + 首字"（右），真人客服一个绿底「客」
+  const ava = document.createElement('div');
+  ava.className = 'ava ' + (isUser ? 'ava-me' : 'ava-bot');
+  if (isUser) {
+    ava.style.background = USER.color;
+    ava.textContent = '帅';       // 用户头像统一一个「帅」字
+    ava.title = USER.name;        // 悬停能看到他的随机 ID
+  } else if (isHuman) {
+    ava.textContent = '客';
+    ava.title = '真人客服';
+    row.appendChild(ava);      // 客服头像在左
+  } else {
+    const img = document.createElement('img');
+    img.src = '/shots/avatar-assistant.jpg';
+    img.alt = '小助手';
+    ava.appendChild(img);
+    row.appendChild(ava);      // AI 头像在左，气泡在右
+  }
+
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  b.innerHTML = html;
+  if (isHuman) {
+    const tag = document.createElement('div');
+    tag.className = 'hb-tag';
+    tag.textContent = '真人客服 · 真人回复';
+    b.prepend(tag);
+  }
+  row.appendChild(b);
+  if (isUser) row.appendChild(ava);   // 用户头像在右
+  if (role === 'assistant' || isHuman) {
+    const tools = document.createElement('div');
+    tools.className = 'tools';
+    const copy = document.createElement('button');
+    copy.type = 'button'; copy.textContent = '复制';
+    copy.onclick = () => {
+      const clone = b.cloneNode(true);
+      clone.querySelector('.tools')?.remove();
+      navigator.clipboard?.writeText(clone.innerText.trim()).then(() => toast('已复制'));
+    };
+    tools.appendChild(copy);
+    b.appendChild(tools);
+  }
+  chat.appendChild(row);
+  scroll();
+  return b;
+}
+
+/* 聊天流里的系统提示行（接管 / 交还），不是气泡、也不进上下文 */
+function addNotice(text) {
+  const d = document.createElement('div');
+  d.className = 'sysnote';
+  const s = document.createElement('span');
+  s.textContent = text;
+  d.appendChild(s);
+  chat.appendChild(d);
+  scroll();
+  return d;
+}
+/* ---------- 「搞定没？」反馈：只挂在最新一条 AI 回答下面 ---------- */
+let FB_ROW = null;
+function clearFeedback() { if (FB_ROW) { FB_ROW.remove(); FB_ROW = null; } }
+function showFeedback(bubble, turn) {
+  clearFeedback();
+  if (!bubble || !SESSION || HUMAN_ON) return;
+  const row = document.createElement('div');
+  row.className = 'fb';
+  const q = document.createElement('span');
+  q.textContent = '搞定没？';
+  const yes = document.createElement('button');
+  yes.type = 'button'; yes.textContent = '好了';
+  const no = document.createElement('button');
+  no.type = 'button'; no.textContent = '还不行';
+  const thanks = document.createElement('span');
+  thanks.className = 'fb-thanks';
+  const submit = (verdict, btn) => {
+    if (row.dataset.sent) return;
+    row.dataset.sent = '1';
+    yes.disabled = true; no.disabled = true;
+    btn.classList.add('on');
+    row.classList.add('done');
+    thanks.textContent = verdict === 'ok' ? '记下了，谢谢～' : '记下了，本助手再想想。';
+    // 静默上报：失败也不打扰访客，日志里有就够
+    fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sid: SESSION, turn, verdict }),
+    }).catch(() => {});
+  };
+  yes.onclick = () => submit('ok', yes);
+  no.onclick = () => submit('no', no);
+  row.append(q, yes, no, thanks);
+  (bubble.closest('.row') || bubble).after(row);
+  FB_ROW = row;
+  scroll();
+}
+
+function scroll() { chat.scrollTop = chat.scrollHeight; }
+function toast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#14161a;color:#fff;padding:8px 14px;border-radius:99px;font-size:12.5px;z-index:99;opacity:.94';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 1600);
+}
+
+/* ---------- 真人客服接管：后台点「接管」后，这里接住客服说的话 ---------- */
+let HUMAN_ON = false;          // 现在是不是真人在回
+let HUMAN_NAME = '真人客服';
+let LIVE_TIMER = null;
+let LIVE_BUSY = false;
+const SHOWN_AT = new Set();    // 已经画过的客服/系统消息（按时间戳去重，刷新也不会重复）
+
+function applyHumanUI() {
+  const bar = document.getElementById('humanBar');
+  if (bar) bar.hidden = !HUMAN_ON;
+  const title = document.getElementById('humanBarTitle');
+  if (title) title.textContent = HUMAN_NAME + '正在为您服务';
+  const sub = document.getElementById('humanBarSub');
+  if (sub) sub.textContent = HUMAN_ON ? '小助手先退到一边，您直接打字发给她就行' : '';
+  if (HUMAN_ON) { removeQQCard(); QQ_GATE = false; }   // 真人来聊了，QQ 卡和句数限制都不用管
+  applyQuota();
+}
+
+/** 客服说的话：画成绿色气泡，也记进上下文（之后交还 AI 时它知道刚才聊到哪） */
+function showHumanMsg(m) {
+  addRow('human', md(m.text));
+  history.push({ role: 'assistant', content: m.text, t: Date.parse(m.at) || Date.now(), human: true });
+  stripOldImages();
+  saveChat();
+}
+
+async function pollLive() {
+  clearTimeout(LIVE_TIMER);
+  if (LIVE_BUSY) return;
+  LIVE_BUSY = true;
+  try {
+    if (!document.hidden) {
+      const r = await fetch('/api/live/' + encodeURIComponent(SESSION), { signal: AbortSignal.timeout(8000) });
+      const j = await r.json();
+      if (j && j.ok) {
+        if (j.agent) HUMAN_NAME = j.agent;
+        const on = !!(j.takeover && j.takeover.on);
+        if (on !== HUMAN_ON) { HUMAN_ON = on; applyHumanUI(); }
+        for (const m of (j.msgs || [])) {
+          if (!m || !m.at || SHOWN_AT.has(m.at)) continue;
+          SHOWN_AT.add(m.at);
+          if (m.role === 'human') showHumanMsg(m);
+          else if (m.role === 'notice') addNotice(m.text);
+        }
+      }
+    }
+  } catch { /* 网络抖一下，下一轮再试 */ }
+  finally { LIVE_BUSY = false; }
+  const wait = document.hidden ? 12000 : (HUMAN_ON ? 2000 : 5000);
+  LIVE_TIMER = setTimeout(pollLive, wait);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  clearTimeout(LIVE_TIMER);
+  pollLive();
+});
+
+
+/* ---------- 快捷胶囊：开场三选一和 AI 反问的选项共用一套渲染 ---------- */
+function renderChips(list) {
+  chips.innerHTML = '';
+  if (!list || !list.length) return;
+  // 胶囊上面挂一句提示：点一下就是发送，没有想点的直接打字也成
+  const hint = document.createElement('div');
+  hint.className = 'chip-hint';
+  hint.textContent = '点一下直接发送';
+  chips.appendChild(hint);
+  for (const text of list) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = text;
+    b.onclick = () => {
+      if (busy) return;
+      noFocus = true;          // 点选项进来的，别抢焦点（手机上会弹输入法）
+      input.value = text;
+      send();
+    };
+    chips.appendChild(b);
+  }
+  scroll();
+}
+
+/* ---------- 开场三选一 ---------- */
+function renderOptions() {
+  renderChips(CONFIG.OPTIONS);
+}
+
+/* ---------- 输入框自适应高度 ---------- */
+function autoGrow() {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+}
+input.addEventListener('input', autoGrow);
+/* 手机上点开输入框后，等键盘弹出来再把最新一条顶上来，别被键盘挡住 */
+input.addEventListener('focus', () => {
+  if (!matchMedia('(hover:none)').matches) return;
+  setTimeout(() => {
+    const nearBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 240;
+    if (nearBottom) scroll();
+  }, 320);
+});
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+});
+
+/* ---------- 截图 ---------- */
+$('#attach').onclick = () => fileInput.click();
+fileInput.onchange = async () => {
+  const f = fileInput.files?.[0]; if (!f) return;
+  try {
+    pendingImage = await shrink(f);
+    previewImg.src = pendingImage; preview.hidden = false;
+    input.focus();
+  } catch (e) {
+    toast(e.message || '这张图读不了，换一张试试');
+  }
+  fileInput.value = '';
+};
+$('#clearImg').onclick = () => { pendingImage = null; preview.hidden = true; };
+
+/* 直接粘贴截图（Ctrl+V）、拖拽图片 —— 桌面端用户基本不会去点按钮 */
+async function takeImageFile(file) {
+  if (!file) return;
+  try {
+    pendingImage = await shrink(file);
+    previewImg.src = pendingImage; preview.hidden = false;
+    input.focus(); // 贴完图直接把光标放回输入框，方便接着打字
+  } catch (e) {
+    toast(e.message || '这张图读不了，换一张试试');
+  }
+}
+document.addEventListener('paste', (e) => {
+  const items = e.clipboardData?.items || [];
+  for (const it of items) {
+    if (it.type && it.type.startsWith('image/')) {
+      const f = it.getAsFile();
+      if (f) { e.preventDefault(); takeImageFile(f); return; }
+    }
+  }
+});
+document.addEventListener('dragover', (e) => { e.preventDefault(); });
+document.addEventListener('drop', (e) => {
+  const f = e.dataTransfer?.files?.[0];
+  if (f && f.type.startsWith('image/')) { e.preventDefault(); takeImageFile(f); }
+});
+
+
+// 原图超过 5MB 直接不收；压到长边 1400px、并且不超过 1MB（2026-12-04 老板要求），避免请求体过大、也省 token
+const IMG_MAX_BYTES = 5 * 1024 * 1024;   // 原图上限 5MB
+const IMG_OUT_MAX_BYTES = 1024 * 1024;   // 压完发出去的图 ≤ 1MB
+function shrink(file) {
+  return new Promise((resolve, reject) => {
+    if (file && file.size > IMG_MAX_BYTES) { reject(new Error('图片不能超过 5MB，换一张或先裁一下再发')); return; }
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      const draw = (max) => {
+        let { width: w, height: h } = img;
+        const scale = Math.min(1, max / Math.max(w, h));
+        w = Math.max(1, Math.round(w * scale)); h = Math.max(1, Math.round(h * scale));
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      };
+      // 先按老参数压；还超过 1MB 就逐档降质量、再缩长边（字要看得清，长边不低于 1000）
+      const steps = [[1400, 0.86], [1400, 0.75], [1400, 0.65], [1200, 0.65], [1000, 0.6]];
+      let out = '';
+      for (const [max, q] of steps) {
+        draw(max);
+        out = cv.toDataURL('image/jpeg', q);
+        // data URL 里 base64 每 4 个字符 ≈ 3 字节
+        if (Math.ceil((out.length - out.indexOf(',') - 1) * 3 / 4) <= IMG_OUT_MAX_BYTES) break;
+      }
+      URL.revokeObjectURL(url);
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('这张图读不了，换一张试试')); };
+    img.src = url;
+  });
+}
+
+/* ---------- 发送 + 流式接收 ---------- */
+async function send() {
+  if (busy) return;
+  // 免费句数用完了：不偷偷发，直接把「留 QQ」的卡递到眼前
+  if (QQ_GATE && !HUMAN_ON && !QQ_SAVED) {
+    renderQQCard(true, true);
+    applyQuota();
+    toast('免费 ' + QQ_LIMIT + ' 句问完了，留个真实 QQ 就能接着问');
+    return;
+  }
+  const text = input.value.trim();
+  if (!text && !pendingImage) return;
+
+  let content;
+  const shown = [];
+  if (pendingImage) {
+    content = [];
+    if (text) content.push({ type: 'text', text });
+    content.push({ type: 'image_url', image_url: { url: pendingImage, detail: 'high' } });
+    shown.push(`<img src="${pendingImage}" alt="截图">`);
+    if (text) shown.unshift(md(text));
+  } else {
+    content = text;
+    shown.push(md(text));
+  }
+
+  const myRow = addRow('user', shown.join('')).closest('.row');
+  clearFeedback();   // 上一轮的「搞定没？」收掉，只留最新一条
+  const myMsg = { role: 'user', content, t: Date.now() };
+  history.push(myMsg);
+  saveChat();
+  input.value = ''; autoGrow(); pendingImage = null; preview.hidden = true;
+  chips.innerHTML = '';
+
+  busy = true; sendBtn.disabled = true; sendBtn.textContent = '…';
+
+  /* 等待回复时的俏皮提示：轮换显示，让人知道在思考而不是卡住 */
+  const THINKING = [
+    '让我想想…',
+    '翻资料中…',
+    '这就去查…',
+    '稍等，我理一下…',
+    '在帮你看呢…',
+    '别急，马上就好…',
+    '正在找答案…',
+    '我琢磨一下这个…',
+  ];
+  THINKING.sort(() => Math.random() - 0.5);
+  const bubble = addRow('assistant', '<span class="thinking"><i></i>' + THINKING[0] + '</span>');
+  let thinkTimer = setInterval(() => {
+    const el = bubble.querySelector('.thinking');
+    if (!el) return clearInterval(thinkTimer);
+    const pick = THINKING[Math.floor(Math.random() * THINKING.length)];
+    el.innerHTML = '<i></i>' + pick;
+  }, 1400);
+  let acc = '';
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history.slice(-24), session: SESSION, did: DEVICE }),
+    });
+    // 服务端下发的剩余句数（-1 = 不限）：前端不用自己数轮次
+    const left = res.headers.get('X-QQ-Left');
+    if (left !== null && left !== '') QQ_LEFT = Number(left) || 0;
+    const lim = res.headers.get('X-QQ-Limit');
+    if (lim) QQ_LIMIT = Number(lim) || QQ_LIMIT;
+    // 真人客服接管中：服务端不走模型，直接回执（JSON 而不是流）——消息已经转给客服了
+    const ctype = res.headers.get('content-type') || '';
+    if (res.ok && ctype.includes('application/json')) {
+      const j = await res.json().catch(() => ({}));
+      if (j && j.human) {
+        clearInterval(thinkTimer);
+        HUMAN_ON = true; applyHumanUI();
+        bubble.innerHTML = '<span class="hb-tag">真人客服</span>' +
+          md('消息已经转达给' + (HUMAN_NAME || '真人客服') + '了，她正在看，稍等一下～');
+        return;   // finally 里会把 busy 收回来
+      }
+      throw new Error(j.error || '发送失败');
+    }
+    if (!res.ok) {
+      let j = {};
+      try { j = await res.json(); } catch {}
+      // 免费句数用完了：把这条撤回、文字放回输入框，弹「留 QQ」卡
+      if (j && j.needQQ) {
+        clearInterval(thinkTimer);
+        myRow?.remove();
+        bubble.closest('.row')?.remove();
+        const at = history.lastIndexOf(myMsg);
+        if (at >= 0) history.splice(at, 1);
+        saveChat();
+        if (text) { input.value = text; autoGrow(); }
+        QQ_LIMIT = Number(j.limit) || QQ_LIMIT;
+        QQ_LEFT = 0;
+        applyQuota();
+        renderQQCard(true, true);
+        scroll();
+        return;
+      }
+      // 图片超限（服务端 413，2026-12-04 加）：直接显示服务端那句人话，别套「连接出问题了」
+      if (res.status === 413) {
+        clearInterval(thinkTimer);
+        bubble.innerHTML = md(j.error || '图片太大了，压小或换一张再发');
+        return;
+      }
+      // 同 IP 新设备超限 / 限流：直接把服务端那句人话显示出来，别再套「连接出问题了」
+      if (j && (j.ipLimit || res.status === 429)) {
+        clearInterval(thinkTimer);
+        bubble.innerHTML = md(j.error || '今天来问的人有点多，歇一会儿再来～');
+        return;
+      }
+      throw new Error(j.error || '出错了（' + res.status + '）');
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    let firstToken = true;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+        const line = chunk.split('\n').find((l) => l.startsWith('data:'));
+        if (!line) continue;
+        const data = line.slice(5).trim();
+        if (data === '[DONE]') continue;
+        try {
+          const j = JSON.parse(data);
+          if (j.delta) {
+            if (firstToken) { firstToken = false; clearInterval(thinkTimer); }
+            acc += j.delta; bubble.innerHTML = md(parseOpts(acc).clean); scroll();
+          }
+          if (typeof j.replace === 'string') {
+            // 服务端收尾时校正（去掉多余的引导句等）→ 整段重绘，别让用户看到模板话
+            acc = j.replace; bubble.innerHTML = md(parseOpts(acc).clean); scroll();
+          }
+        } catch {}
+      }
+    }
+    clearInterval(thinkTimer);
+    if (!acc) { bubble.innerHTML = '<span style="color:#6b7280">我没听清，再说一次？或者直接把报错截图发我。</span>'; }
+    else {
+      const p = parseOpts(acc);
+      bubble.innerHTML = md(p.clean);
+      if (p.opts.length) renderReplyOpts(p.opts);
+      history.push({ role: 'assistant', content: p.clean, t: Date.now() });
+      stripOldImages(); saveChat(); markUrl();
+      showFeedback(bubble, history.filter((m) => m.role === 'user').length);
+    }
+  } catch (e) {
+    clearInterval(thinkTimer);
+    bubble.innerHTML = md('连接出问题了：' + e.message + '\n\n刷新页面试试。');
+  } finally {
+    clearInterval(thinkTimer);
+    bubble.querySelector('.caret')?.remove();
+    busy = false;
+    sendBtn.textContent = '发送';
+    sendBtn.disabled = false;
+    // 点选项触发的发送不抢焦点：手机上会猛地弹出输入法，很打断
+    if (noFocus) noFocus = false;
+    else if (!matchMedia('(hover:none)').matches) input.focus(); // 触屏默认也不抢焦点
+    // 句数用完 → 锁输入框；没留 QQ 的照常提醒（留过/关掉的不会再来打扰）
+    if (QQ_LEFT !== null && QQ_LEFT <= 0 && !QQ_SAVED && !HUMAN_ON) QQ_GATE = true;
+    applyQuota();
+    maybeShowQQCard();
+  }
+}
+
+$('#composer').addEventListener('submit', (e) => { e.preventDefault(); send(); });
+
+/* ---------- 导出：复制全文 / JSON / 图片 ---------- */
+function msgText(m) {
+  if (Array.isArray(m.content)) {
+    return m.content.map((b) => (b.type === 'text' ? b.text : '［截图］')).join(' ').trim();
+  }
+  return String(m.content || '').trim();
+}
+
+function plainTranscript() {
+  const out = [];
+  for (const m of history) {
+    const t = msgText(m);
+    if (!t) continue;
+    out.push((m.role === 'user' ? '我：' : m.human ? '客服：' : 'AI：') + t);
+  }
+  return out.join('\n\n');
+}
+
+function stamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+}
+
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+function exportJson() {
+  if (!history.length) return toast('还没有对话');
+  const data = {
+    product: CONFIG.PRODUCT_NAME,
+    session: SESSION,
+    startedAt: new Date(STARTED_AT).toISOString(),
+    exportedAt: new Date().toISOString(),
+    messages: history.map((m) => ({ role: m.role, text: msgText(m), at: m.t ? new Date(m.t).toISOString() : null })),
+  };
+  download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' }), `示例AI对话-${stamp()}.json`);
+  toast('已导出 JSON');
+}
+
+/* 把对话画成一张长图，售后直接看图就能读 */
+function exportPng(list) {
+  const msgs = Array.isArray(list) && list.length ? list : rowsToMessages();
+  if (!msgs.length) return toast('还没有对话');
+
+  const SCALE = 2, W = 760, PAD = 24, FONT = 15, LH = 24, MAXW = 470;
+  const dpr = SCALE;
+  const cv = document.createElement('canvas');
+  const ctx = cv.getContext('2d');
+
+  const fontHead = 'bold 17px "Microsoft YaHei","PingFang SC",sans-serif';
+  const fontMeta = '12px "Microsoft YaHei","PingFang SC",sans-serif';
+  const fontBody = `${FONT}px "Microsoft YaHei","PingFang SC",sans-serif`;
+
+  // 先排版，算出总高度
+  const blocks = [];
+  let y = 0;
+  blocks.push({ type: 'title', h: 46 }); y += 46;
+  blocks.push({ type: 'meta', h: 26 }); y += 26;
+
+  function wrap(text, maxW) {
+    ctx.font = fontBody;
+    const lines = [];
+    for (const para of String(text).split('\n')) {
+      if (!para) { lines.push(''); continue; }
+      let line = '';
+      for (const ch of para) {
+        if (ctx.measureText(line + ch).width > maxW) { lines.push(line); line = ch; }
+        else line += ch;
+      }
+      if (line) lines.push(line);
+    }
+    return lines;
+  }
+
+  for (const m of msgs) {
+    const raw = String(m.text || '').replace(/\*\*/g, '');
+    if (!raw) continue;
+    const isUser = m.role === 'user';
+    const lines = wrap(raw, MAXW);
+    const h = 18 + lines.length * LH + 14;
+    blocks.push({ type: isUser ? 'u' : 'a', lines, h });
+    y += h + 10;
+  }
+  blocks.push({ type: 'foot', h: 34 });
+  y += 34;
+
+  // 先定尺寸再缩放：改 canvas 尺寸会重置绘图变换，所以顺序不能反
+  cv.width = W * dpr;
+  cv.height = Math.ceil(y * dpr);
+  ctx.scale(dpr, dpr);
+
+  ctx.fillStyle = '#f6f7fb';
+  ctx.fillRect(0, 0, W, y);
+  let cy = 0;
+
+  for (const b of blocks) {
+    if (b.type === 'title') {
+      ctx.fillStyle = '#14161a';
+      ctx.font = fontHead;
+      ctx.textAlign = 'left';
+      ctx.fillText(CONFIG.PRODUCT_NAME + ' · 对话记录', PAD, 30);
+      cy += b.h;
+    } else if (b.type === 'meta') {
+      ctx.fillStyle = '#6b7280';
+      ctx.font = fontMeta;
+      const t = new Date(STARTED_AT).toLocaleString('zh-CN', { hour12: false });
+      ctx.fillText(`导出时间 ${new Date().toLocaleString('zh-CN', { hour12: false })}　·　会话 ${SESSION.slice(0, 8)}`, PAD, cy + 16);
+      cy += b.h;
+    } else if (b.type === 'foot') {
+      ctx.fillStyle = '#9aa1ad';
+      ctx.font = fontMeta;
+      ctx.fillText('本记录由 AI 生成，仅供参考；版本兼容与退款以官方为准。', PAD, cy + 18);
+      cy += b.h;
+    } else {
+      const isUser = b.type === 'u';
+      const boxW = Math.max(...b.lines.map((l) => { ctx.font = fontBody; return ctx.measureText(l).width; }), 80) + 28;
+      const w = Math.min(boxW, MAXW + 28);
+      const x = isUser ? W - PAD - w : PAD;
+
+      ctx.fillStyle = isUser ? '#5b6cff' : '#ffffff';
+      ctx.strokeStyle = isUser ? '#5b6cff' : '#e2e5ee';
+      roundRect(ctx, x, cy, w, b.h, 12);
+      ctx.fill();
+      if (!isUser) ctx.stroke();
+
+      ctx.fillStyle = isUser ? '#ffffff' : '#14161a';
+      ctx.font = fontBody;
+      b.lines.forEach((l, i) => ctx.fillText(l, x + 14, cy + 18 + i * LH));
+      cy += b.h + 10;
+    }
+  }
+
+  // 手机浏览器常常点了"下载"没反应 / 存不进相册，所以移动端改成先预览、长按保存
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 900);
+  cv.toBlob((blob) => {
+    if (!blob) return toast('生成图片失败，试试分享链接');
+    if (isMobile) {
+      const url = URL.createObjectURL(blob);
+      openSheet(`<h3>长按图片保存到相册</h3>
+        <p>手机浏览器可能不弹下载框。长按下面这张图，选「保存图片」就能发到微信/QQ。</p>
+        <img src="${url}" alt="对话图片">
+        <div class="row2" style="margin-top:12px">
+          <button type="button" id="sheetDl" class="main">仍然尝试下载</button>
+          <button type="button" id="sheetClose">关闭</button>
+        </div>`);
+      $('#sheetDl').onclick = () => { download(blob, `示例AI对话-${stamp()}.png`); closeSheet(); };
+      $('#sheetClose').onclick = () => { URL.revokeObjectURL(url); closeSheet(); };
+      return;
+    }
+    download(blob, `示例AI对话-${stamp()}.png`);
+    toast('图片已生成');
+  }, 'image/png');
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/* 截图只在它被发送的那一轮上传。之后把 base64 换成占位符，
+   否则每轮都要把整张图重传一遍（一张 200KB 的图聊 10 轮 = 2MB） */
+function stripOldImages() {
+  for (const m of history) {
+    if (!Array.isArray(m.content)) continue;
+    let changed = false;
+    m.content = m.content.map((b) => {
+      if (b && b.type === 'image_url') { changed = true; return { type: 'text', text: '［用户发了截图］' }; }
+      return b;
+    });
+    if (changed) {
+      // 全部换成占位后，收敛成纯字符串，减少请求体积
+      const text = m.content.map((b) => b.text || '').join(' ').trim();
+      m.content = text || '［用户发了截图］';
+    }
+  }
+}
+
+/* ---------- 会话持久化：刷新不丢对话 ---------- */
+function saveChat() {
+  try {
+    // 图片是 base64，存进 localStorage 会撑爆配额，只留个占位
+    const slim = history.slice(-60).map((m) => ({
+      role: m.role,
+      human: !!m.human,
+      t: m.t,
+      content: Array.isArray(m.content)
+        ? m.content.map((b) => (b.type === 'text' ? { type: 'text', text: b.text } : { type: 'text', text: '［用户发了截图］' }))
+        : m.content,
+    }));
+    localStorage.setItem(LS_KEY, JSON.stringify({ session: SESSION, startedAt: STARTED_AT, messages: slim }));
+    // 顺手把会话 ID 再钉一遍（万一中途换了 sid，别让下次刷新又对不上）
+    localStorage.setItem(SID_KEY, SESSION);
+    writeCookie(COOKIE_SID, SESSION);
+  } catch { /* 配额满了就算了，不影响对话 */ }
+}
+
+function restoreChat(saved) {
+  history = saved.messages.map((m) => ({ role: m.role, content: m.content, t: m.t, human: !!m.human }));
+  for (const m of history) {
+    const text = Array.isArray(m.content) ? m.content.map((b) => b.text || '').join('\n') : String(m.content || '');
+    if (!text.trim()) continue;
+    addRow(m.role === 'user' ? 'user' : (m.human ? 'human' : 'assistant'), md(text));
+  }
+  const tip = document.createElement('div');
+  tip.className = 'resume-tip';
+  tip.textContent = '↑ 以上是上次的对话，接着聊就行 · 想重来点右上「⋯」→ 重新开始';
+  chat.prepend(tip);
+}
+
+function clearChat() {
+  // 「重新开始」= 真的换一段新对话：聊天记录、单独存的 sid、cookie 全清掉，
+  // 并且重新加载时不能再带着 ?s=旧ID（不然服务端又按旧会话找回来了）
+  try { localStorage.removeItem(LS_KEY); localStorage.removeItem(SID_KEY); } catch {}
+  dropCookie(COOKIE_SID);
+  location.replace(location.pathname);
+}
+
+/* ---------- 分享给客服：存到服务端，生成只读链接 ---------- */
+function openSheet(html) {
+  $('#sheetCard').innerHTML = html;
+  $('#sheet').hidden = false;
+}
+function closeSheet() { $('#sheet').hidden = true; $('#sheetCard').innerHTML = ''; }
+$('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+
+async function shareToServer(list) {
+  const msgs = (list && list.length ? list : rowsToMessages()).slice(0, 40);
+  if (!msgs.length) return toast('还没有对话');
+  try {
+    const r = await fetch('/api/share', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        session: SESSION,
+        messages: msgs.map((m) => ({ role: m.role === 'user' ? 'user' : 'ai', text: m.text })),
+      }),
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || '生成失败');
+    const full = location.origin + j.path;
+    openSheet(`<h3>把这条链接发给客服</h3>
+      <p>客服点开就能看到这 ${j.count} 条对话，只读、不用装任何东西。</p>
+      <div class="linkbox" id="shareUrl">${full}</div>
+      <div class="row2">
+        <button type="button" id="sheetCopy" class="main">复制链接</button>
+        <button type="button" id="sheetClose">关闭</button>
+      </div>`);
+    $('#sheetCopy').onclick = async () => {
+      const ok = await copyText(full);
+      toast(ok ? '链接已复制' : '复制失败，请长按选中');
+    };
+    $('#sheetClose').onclick = () => closeSheet();
+  } catch (e) {
+    toast('分享失败：' + e.message);
+  }
+}
+
+/* ---------- 选择消息导出 ---------- */
+let picking = false;
+function enterPick() {
+  picking = true;
+  document.body.classList.add('picking');
+  $('#pickBar').hidden = false;
+  for (const row of document.querySelectorAll('#chat .row')) {
+    if (row.querySelector('.pick')) continue;
+    if (!row.querySelector('.bubble')) continue;
+    const lab = document.createElement('label');
+    lab.className = 'pick';
+    lab.innerHTML = '<input type="checkbox">';
+    row.appendChild(lab);
+    row.addEventListener('click', (e) => {
+      if (e.target.tagName === 'IMG') return; // 图片仍然可以点开看
+      const cb = row.querySelector('.pick input');
+      if (!cb) return;
+      cb.checked = !cb.checked;
+      row.classList.toggle('on', cb.checked);
+      updatePickCount();
+    });
+  }
+  updatePickCount();
+  toast('点消息选中，再选下面的操作');
+}
+function exitPick() {
+  picking = false;
+  document.body.classList.remove('picking');
+  $('#pickBar').hidden = true;
+  document.querySelectorAll('#chat .pick').forEach((n) => n.remove());
+  document.querySelectorAll('#chat .row.on').forEach((r) => r.classList.remove('on'));
+}
+function pickedMessages() {
+  const picked = new Set();
+  document.querySelectorAll('#chat .row').forEach((r) => {
+    const cb = r.querySelector('.pick input');
+    if (cb && cb.checked) picked.add(r);
+  });
+  return rowsToMessages().filter((m) => picked.has(m.row));
+}
+function updatePickCount() {
+  const n = document.querySelectorAll('#chat .pick input:checked').length;
+  $('#pickCount').textContent = `已选 ${n} 条${
+    n ? '' : '　（没选就是全部）'}`;
+}
+
+$('#pickAll').onclick = () => {
+  const boxes = [...document.querySelectorAll('#chat .pick input')];
+  const allOn = boxes.every((b) => b.checked);
+  boxes.forEach((b) => {
+    b.checked = !allOn;
+    b.closest('.row').classList.toggle('on', b.checked);
+  });
+  updatePickCount();
+};
+$('#pickExit').onclick = () => exitPick();
+$('#pickShare').onclick = async () => {
+  const list = pickedMessages();
+  if (!list.length) return toast('先选中几条消息');
+  exitPick();
+  await shareToServer(list);
+};
+$('#pickImg').onclick = () => {
+  const list = pickedMessages();
+  if (!list.length) return toast('先选中几条消息');
+  exitPick();
+  exportPng(list);
+};
+$('#pickCopy').onclick = async () => {
+  const list = pickedMessages();
+  if (!list.length) return toast('先选中几条消息');
+  const text = list.map((m) => (m.role === 'user' ? '我：' : 'AI：') + m.text).join('\n\n');
+  const ok = await copyText(text);
+  exitPick();
+  toast(ok ? `已复制 ${list.length} 条` : '复制失败，长按选中文字手动复制');
+};
+
+/* ---------- AI 反问的快捷选项 ----------
+   模型在回答最后写一行：[[选]]选项A|选项B|选项C
+   前端把这一行摘掉，渲染成可点的胶囊；用户也可以不理它，自己打字。 */
+function parseOpts(text) {
+  const raw = String(text || '');
+  const m = raw.match(/\[\[选\]\]([^\n]*)/);
+  if (!m) return { clean: raw, opts: [] };
+  const opts = m[1].split(/[|｜]/).map((s) => s.trim()).filter(Boolean).slice(0, 4);
+  const clean = raw.replace(m[0], '').replace(/\n{3,}/g, '\n\n').trimEnd();
+  return { clean, opts };
+}
+
+function buildOpts(opts) {
+  const box = document.createElement('div');
+  box.className = 'quickopts';
+  for (const o of opts) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = o;
+    box.appendChild(b);
+  }
+  return box;
+}
+
+/* 把选项放到输入框正上方（#chips），手指够得到，不用往回翻 */
+function renderReplyOpts(opts) {
+  renderChips(opts);
+}
+
+// 点选项 = 以用户身份发出去（兜底：老版本渲染在气泡里的按钮）
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.quickopts button');
+  if (!btn || busy) return;
+  e.preventDefault(); e.stopPropagation();
+  noFocus = true;
+  input.value = btn.textContent;
+  send();
+});
+
+/* ---------- 点联系方式直接复制 ---------- */
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('.chip-copy');
+  if (!el) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const v = el.dataset.copy || '';
+  if (!v) return;
+  const ok = await copyText(v);
+  toast(ok ? `已复制：${v}` : `复制失败，请长按选中：${v}`);
+});
+
+/* ---------- 重新开始：点两次才执行，5 秒内没点第二次自动取消 ---------- */
+let restartArmed = false;
+let restartTimer = null;
+const restartBtn = $('#restartBtn');
+const RESTART_LABEL = '重新开始';
+
+function disarmRestart() {
+  restartArmed = false;
+  clearInterval(restartTimer);
+  restartTimer = null;
+  if (restartBtn) { restartBtn.classList.remove('armed'); restartBtn.textContent = RESTART_LABEL; }
+}
+
+if (restartBtn) {
+  restartBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (busy) return toast('等这条回复说完再重开');
+    const count = document.querySelectorAll('#chat .row').length;
+    if (!count) return toast('已经是新对话了');
+
+    if (!restartArmed) {
+      restartArmed = true;
+      restartBtn.classList.add('armed');
+      let left = 5;
+      const tick = () => {
+        if (left <= 0) { disarmRestart(); return; }
+        restartBtn.textContent = `再点清空 ${left}s`;
+        left--;
+      };
+      tick();
+      restartTimer = setInterval(tick, 1000);
+      return;
+    }
+    // 第二次点击：真清空
+    disarmRestart();
+    clearChat();
+  });
+
+  // 点到别处就取消，防止手滑
+  document.addEventListener('click', (e) => {
+    if (!restartArmed) return;
+    if (restartBtn.contains(e.target)) return;
+    disarmRestart();
+  });
+}
+
+/* ---------- 启动：优先从服务端恢复（清缓存也能找回），其次本地 ---------- */
+function markUrl() {
+  try {
+    if (!new URLSearchParams(location.search).get('s')) {
+      history.replaceState(null, '', location.pathname + '?s=' + SESSION);
+    }
+  } catch {}
+}
+
+function restoreFromServer(msgs) {
+  history = [];
+  for (const m of msgs) {
+    const text = String(m.text || '');
+    if (!text.trim()) continue;
+    const at = Date.parse(m.at) || Date.now();
+    if (m.role === 'notice') {           // 接管/交还的系统提示：只画出来，不进上下文
+      SHOWN_AT.add(m.at);
+      addNotice(text);
+      continue;
+    }
+    if (m.role === 'human') {            // 真人客服说过的话：绿气泡 + 记进上下文
+      SHOWN_AT.add(m.at);
+      addRow('human', md(text));
+      history.push({ role: 'assistant', content: text, t: at, human: true });
+      continue;
+    }
+    const role = m.role === 'user' ? 'user' : 'assistant';
+    history.push({ role, content: text, t: at });
+    addRow(role, md(text));
+  }
+  const tip = document.createElement('div');
+  tip.className = 'resume-tip';
+  tip.textContent = '↑ 已找回上次的对话（存在服务端，换设备也能接上）';
+  chat.prepend(tip);
+}
+
+async function boot() {
+  applyHumanUI();
+  let restored = false;
+  let qqBadFlag = false;
+  // 1) 先问服务端：这个会话有没有存档（哪怕只有一条，也别当没聊过）
+  try {
+    const r = await fetch('/api/session/' + encodeURIComponent(SESSION), { signal: AbortSignal.timeout(6000) });
+    const j = await r.json();
+    if (j && j.ok) {
+      // 服务端才是准的：句数额度 + 客服标过「加不上」的 QQ
+      QQ_LIMIT = Number(j.limit) || QQ_LIMIT;
+      if (typeof j.remaining === 'number') QQ_LEFT = j.remaining;
+      if (j.qqBad) {
+        qqBadFlag = true;
+        if (QQ_SAVED) {
+          QQ_SAVED = '';
+          try { localStorage.removeItem(QQ_KEY); } catch {}
+          updateQQEntry();
+        }
+        QQ_LEFT = Math.max(0, QQ_LIMIT - (Number(j.used) || 0));
+      } else if (j.qq) {
+        // 换设备 / 清了 localStorage：服务端记着的 QQ 也认
+        QQ_SAVED = String(j.qq);
+        try { localStorage.setItem(QQ_KEY, QQ_SAVED); } catch {}
+        updateQQEntry();
+      }
+    }
+    if (j.ok && Array.isArray(j.messages) && j.messages.length >= 1) {
+      restoreFromServer(j.messages);
+      saveChat();
+      markUrl();
+      maybeShowQQCard();
+      focusIfDesktop();
+      restored = true;
+    }
+  } catch { /* 服务端没存档就走本地 */ }
+
+  // 2) 退回到浏览器本地（本地记录必须和当前 sid 是同一段，别把上一段的聊天气泡贴到新会话里）
+  if (!restored) {
+    if (SAVED && (!SAVED.session || SAVED.session === SESSION)) {
+      restoreChat(SAVED);
+      markUrl();
+    } else {
+      addRow('assistant', md(CONFIG.WELCOME));
+      renderOptions();
+      showQQFirstScreen();   // 第一屏就把 QQ 卡递出去
+    }
+    maybeShowQQCard();
+    focusIfDesktop();
+  }
+  if (qqBadFlag) addNotice('客服没加上您留的 QQ，麻烦重新留一个真实、能加上好友的（只用来加好友）');
+  applyQuota();   // 打开页面就知道「还能免费问几句」/ 该不该锁输入框
+
+  // 3) 盯「真人客服有没有接管」：接管中每 2.5 秒拉一次，平时 5 秒
+  pollLive();
+}
+
+/* 只在有鼠标的设备上自动聚焦；手机上会自动弹输入法，很烦 */
+function focusIfDesktop() {
+  if (!matchMedia('(hover:none)').matches) input.focus();
+}
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080">
+<title>示例AI助手 · 一图流</title>
+<style>
+  :root{
+    --green:#3fe79c;
+    --green-d:#23a86f;
+    --mint:#cbf3dd;
+    --ink:#eef7f2;
+    --body:#a5b6ae;
+    --dim:#6c7d75;
+    --line:rgba(255,255,255,.085);
+    --card:rgba(255,255,255,.038);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1080px;height:1920px;overflow:hidden;background:#050a08}
+  body{
+    font-family:"HarmonyOS Sans SC","Microsoft YaHei","PingFang SC",sans-serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    position:relative;
+    background:
+      radial-gradient(760px 640px at 84% -7%, rgba(56,231,155,.26), rgba(56,231,155,0) 64%),
+      radial-gradient(680px 560px at 6% 104%, rgba(30,140,90,.20), rgba(30,140,90,0) 68%),
+      #050a08;
+  }
+  .grain{position:absolute;inset:0;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");}
+  .wrap{position:relative;padding:70px 64px 44px;display:flex;flex-direction:column;height:100%}
+
+  /* ---------- header ---------- */
+  .top{display:flex;align-items:center;justify-content:space-between}
+  .tag{display:flex;align-items:center;gap:12px;font-size:26px;color:#68a98c;letter-spacing:.04em}
+  .tag i{width:11px;height:11px;border-radius:50%;background:var(--green);box-shadow:0 0 14px var(--green)}
+  .tag b{color:#8fd9b5;font-weight:600}
+  .pill{font-size:21px;color:#9fe8c4;border:1px solid rgba(63,231,156,.38);
+    background:rgba(63,231,156,.08);border-radius:999px;padding:8px 18px;letter-spacing:.02em}
+
+  h1{font-size:188px;line-height:.94;font-weight:900;letter-spacing:.02em;margin-top:16px;
+    background:linear-gradient(180deg,#f8fffc 0%,#dcf8e8 55%,#aeecd0 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 46px rgba(63,231,156,.28))}
+  .sub{font-size:40px;font-weight:700;line-height:1.36;margin-top:12px;color:#f1faf5;letter-spacing:.01em}
+  .sub em{font-style:normal;color:#fff}
+  .hook{font-size:43px;font-weight:800;line-height:1.4;margin-top:2px;color:var(--green);letter-spacing:.01em}
+  .meta{font-size:23px;color:#7c8f87;margin-top:20px;letter-spacing:.02em}
+  .meta s{text-decoration:none;color:#4d5f58;margin:0 12px}
+
+  /* ---------- cards ---------- */
+  .cards{display:flex;flex-direction:column;gap:24px;margin-top:28px}
+  .card{position:relative;border:1px solid var(--line);border-radius:22px;
+    background:linear-gradient(180deg,rgba(255,255,255,.052),rgba(255,255,255,.018));
+    padding:28px 32px 26px;overflow:hidden}
+  .card::before{content:"";position:absolute;left:0;top:26px;bottom:26px;width:4px;border-radius:0 4px 4px 0;
+    background:var(--acc,var(--green));box-shadow:0 0 18px rgba(63,231,156,.35)}
+  .c2{--acc:#f0b64a}
+  .c3{--acc:#8c9b95}
+  .c4{--acc:#3fe79c}
+  .head{display:flex;align-items:center;gap:16px}
+  .num{width:44px;height:44px;border-radius:13px;flex:none;display:grid;place-items:center;
+    background:linear-gradient(180deg,#5cf0ae,#1f9d63);color:#04140c;font-size:25px;font-weight:900;
+    box-shadow:0 8px 20px rgba(52,214,140,.28)}
+  .c2 .num{background:linear-gradient(180deg,#ffca62,#d08a17);color:#1a1000;box-shadow:0 8px 20px rgba(230,170,40,.24)}
+  .c3 .num{background:linear-gradient(180deg,#9aa7a1,#5d6a64);color:#0a0f0d;box-shadow:none}
+  h2{font-size:33px;font-weight:800;letter-spacing:.01em}
+  h2 .hl{color:var(--green)}
+  .c2 h2 .hl{color:#f6c768}
+  .c3 h2 .hl{color:#c8d4ce}
+
+  .tiles{display:grid;gap:12px;margin-top:17px}
+  .g4{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .tile{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.075);
+    border-radius:15px;padding:20px 21px 19px}
+  .tile h3{font-size:24.5px;font-weight:700;letter-spacing:.02em;color:#87ecbf}
+  .tile p{font-size:20.5px;line-height:1.5;color:#93a79e;margin-top:7px}
+  .tile .k{font-size:19px;color:#6f837a;letter-spacing:.03em}
+
+  .c2 .tile:nth-child(1) h3{color:#ffd48a}
+  .c2 .tile:nth-child(2) h3{color:#8fd4ff}
+  .c2 .tile:nth-child(3) h3{color:#87ecbf}
+  .c4 .tile h3{color:#cfded7}
+
+  /* 价格 */
+  .price{padding:20px 24px 19px}
+  .price .name{font-size:22.5px;color:#9db0a7;letter-spacing:.03em}
+  .price .row2{display:flex;align-items:baseline;gap:16px;margin-top:9px;flex-wrap:nowrap}
+  .price .ios{font-size:21px;color:#6f837a}
+  .price .n{font-size:45px;font-weight:900;letter-spacing:-.01em;color:#fff}
+  .price .n.g{color:var(--green)}
+  .price .sep{color:#3d4d47;font-size:24px}
+
+  .note{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:19.5px;color:#7b8f86;line-height:1.5}
+  .note span{display:flex;align-items:center;gap:8px}
+  .note span::before{content:"";width:5px;height:5px;border-radius:50%;background:#3d6b57;flex:none}
+  .note b{color:#a8dcc4;font-weight:600}
+
+  /* ---------- footer ---------- */
+  .foot{margin-top:auto;padding-top:24px;border-top:1px solid rgba(255,255,255,.07);
+    display:flex;align-items:center;justify-content:space-between;gap:20px}
+  .foot .l{font-size:20px;color:#66786f;letter-spacing:.02em}
+  .foot .l b{color:#8ba399;font-weight:600}
+  .foot .r{font-size:22px;font-weight:700;color:var(--green);letter-spacing:.02em;white-space:nowrap}
+  .foot .r em{font-style:normal;font-size:26px;margin-left:10px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+<div class="wrap">
+
+  <div class="top">
+    <div class="tag"><i></i>示例AI · <b>示例</b>　PS 插件</div>
+    <div class="pill">免费试用 3 天</div>
+  </div>
+
+  <h1>示例</h1>
+  <p class="sub">嵌在 Photoshop 里的 <em>AI 修图插件</em></p>
+  <p class="hook">不会 PS 也能修，会 PS 修得更快</p>
+  <p class="meta">2026-11-01<s>|</s>Windows / macOS<s>|</s>推荐 PS 2026（27.2）<s>|</s>永久授权</p>
+
+  <div class="cards">
+
+    <!-- 1 -->
+    <section class="card c1">
+      <div class="head"><span class="num">1</span><h2>它能干这<span class="hl">四件事</span></h2></div>
+      <div class="tiles g4">
+        <div class="tile"><h3>一键特效</h3><p>水流 · 火焰 · 雷电 · 粒子</p></div>
+        <div class="tile"><h3>人像精修</h3><p>厚涂 V2 · 发丝 · 服装迁移</p></div>
+        <div class="tile"><h3>局部改图</h3><p>圈一块，只改那一块</p></div>
+        <div class="tile"><h3>合成置景</h3><p>换背景 · 搭场景 · 2D 转 3D</p></div>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section class="card c2">
+      <div class="head"><span class="num">2</span><h2>它不出图，图是<span class="hl">「算」</span>出来的</h2></div>
+      <div class="tiles g3">
+        <div class="tile"><div class="k">按次</div><h3>算力</h3><p>20–90 点／张</p></div>
+        <div class="tile"><div class="k">按小时</div><h3>云端</h3><p>0.99 元／时起</p></div>
+        <div class="tile"><div class="k">自己显卡</div><h3>本地</h3><p>不扣点数</p></div>
+      </div>
+      <div class="note">
+        <span><b>10 点 = 1 元</b></span>
+        <span>默认走云端，显卡够好再上本地</span>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section class="card c3">
+      <div class="head"><span class="num">3</span><h2>两个版本，都是<span class="hl">一次买断</span></h2></div>
+      <div class="tiles g4">
+        <div class="tile price">
+          <div class="name">云端版 · 只走云端</div>
+          <div class="row2"><span class="ios">官网</span><span class="n">111</span><span class="sep">／</span><span class="ios">客服</span><span class="n g">222</span></div>
+        </div>
+        <div class="tile price">
+          <div class="name">云端 + 本地版 · 多本地端口</div>
+          <div class="row2"><span class="ios">官网</span><span class="n">333</span><span class="sep">／</span><span class="ios">客服</span><span class="n g">444</span></div>
+        </div>
+      </div>
+      <div class="note">
+        <span>客服价和官网<b>同一个东西</b></span>
+        <span>永久 · 包更新 · 包售后</span>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section class="card c4">
+      <div class="head"><span class="num">4</span><h2>三步就能<span class="hl">用起来</span></h2></div>
+      <div class="tiles g3">
+        <div class="tile"><div class="k">第一步</div><h3>注册官网账号</h3><p>会员中心填激活码</p></div>
+        <div class="tile"><div class="k">第二步</div><h3>装插件</h3><p>PS 增效工具 → 示例AI助手</p></div>
+        <div class="tile"><div class="k">第三步</div><h3>选端口出图</h3><p>算力 / API 先跑起来</p></div>
+      </div>
+      <div class="note">
+        <span>体验卡 3 天 + <b>10 点算力</b>，不要钱</span>
+        <span>激活后不退不换，拿不准先白试</span>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="foot">
+    <div class="l">示例AI助手 <b>v2.6.7</b>　·　官网 example.com</div>
+    <div class="r">领体验码 · QQ 1000000001<em>›</em></div>
+  </div>
+
+</div>
+</body>
+</html>

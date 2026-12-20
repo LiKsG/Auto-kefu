@@ -1,0 +1,43 @@
+# ---- 密钥 / 凭据（绝不入库）----
+.env
+.env.*
+!.env.example
+local-secrets.txt
+*.pem
+*.key
+*.keystore
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+known_hosts
+.ssh_known_hosts
+
+# ---- 运行数据（data/ 下只有模板和示例入库）----
+data/knowledge.md
+data/logs/
+data/sessions/
+data/shares/
+data/ssh/
+data/*.json
+data/*.jsonl
+data/*.bak
+data/*.tmp
+
+# ---- 缓存 / 依赖 / 构建产物 ----
+node_modules/
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# ---- 大安装包 ----
+*.exe
+*.apk
+*.zip
+*.msi
+*.dmg

@@ -1,0 +1,42 @@
+{
+  "name": "kb-gap-kit",
+  "version": "0.1.1",
+  "description": "Detect, sanitize, and manage knowledge-base gaps from AI chat answers. Zero dependencies.",
+  "type": "module",
+  "main": "kb-gap.mjs",
+  "exports": {
+    ".": "./kb-gap.mjs",
+    "./sanitize": "./sanitize.mjs"
+  },
+  "bin": {
+    "kb-gap-sanitize": "./sanitize.mjs"
+  },
+  "files": [
+    "kb-gap.mjs",
+    "sanitize.mjs",
+    "server.mjs",
+    "public",
+    "README.md",
+    "PUBLISH.md",
+    "LICENSE",
+    ".env.example",
+    "examples"
+  ],
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test/kb-gap.test.mjs && node test/sanitize.test.mjs",
+    "check": "node scripts/check-no-secrets.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "knowledge-base",
+    "chatbot",
+    "gap",
+    "pii",
+    "sanitize",
+    "support"
+  ],
+  "license": "MIT"
+}

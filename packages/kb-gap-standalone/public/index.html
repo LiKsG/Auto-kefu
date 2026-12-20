@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>知识库缺口 · Knowledge Gap</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#14161a;--dim:#6b7280;--line:#e6e8f0;--accent:#5b6cff;--danger:#dc2626;--ok:#16a34a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+button,input,a{font:inherit}
+.wrap{max-width:880px;margin:0 auto;padding:16px 14px 60px}
+header.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 2px 14px}
+header.top h1{font-size:19px;margin:0}
+header.top .sub{color:var(--dim);font-size:12px}
+.grow{flex:1}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:6px 12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+.btn:hover{border-color:#c9cede}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs .tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;color:var(--dim)}
+.tabs .tab.on{background:#eef0ff;border-color:#c9deff;color:#3c4bd6;font-weight:600}
+.tabs .tab .n{font-size:11px;margin-left:2px}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.toolbar input{flex:1;min-width:180px;border:1px solid var(--line);border-radius:9px;padding:8px 12px;background:#fff;outline:none}
+.toolbar input:focus{border-color:#b9c1ec}
+.note{background:#eef0ff;border:1px solid #dfe3ff;color:#3c4bd6;border-radius:10px;padding:9px 13px;font-size:12.5px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(20,22,26,.03)}
+.card.closed{opacity:.72}
+.q{font-size:15px;font-weight:600;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.meta{color:var(--dim);font-size:12px;margin-top:7px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.meta b{color:var(--ink);font-weight:600}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;border:1px solid var(--line);color:var(--dim)}
+.pill.open{border-color:#f3c6c6;color:var(--danger);background:#fff5f5}
+.pill.resolved{border-color:#bbf7d0;color:var(--ok);background:#f0fdf4}
+.pill.ignored{border-color:#e5e7eb;color:var(--dim);background:#f9fafb}
+.answer{margin-top:9px;border-top:1px dashed var(--line);padding-top:9px;color:#3f4552;font-size:13px;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow:auto}
+details summary{cursor:pointer;color:var(--dim);font-size:12.5px;margin-top:8px;outline:none}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.empty{text-align:center;color:var(--dim);padding:48px 10px;background:#fff;border:1px dashed var(--line);border-radius:13px}
+.empty b{display:block;font-size:30px;margin-bottom:6px}
+#toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);background:#14161a;color:#fff;padding:9px 16px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99}
+#toast.on{opacity:1}
+#login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.login-box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px 24px;width:100%;max-width:380px;box-shadow:0 10px 40px rgba(20,22,26,.08)}
+.login-box h2{margin:0 0 4px;font-size:18px}
+.login-box p{margin:0 0 18px;color:var(--dim);font-size:12.5px}
+.field{display:block;margin-bottom:12px}
+.field span{display:block;font-size:12px;color:var(--dim);margin-bottom:5px}
+.field input{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 12px;outline:none}
+.field input:focus{border-color:#b9c1ec}
+.login-err{color:var(--danger);font-size:12.5px;min-height:18px;margin-bottom:6px}
+.muted{color:var(--dim)}
+footer{color:#9aa1ad;font-size:12px;text-align:center;margin-top:26px}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="login-box">
+    <h2>知识库缺口</h2>
+    <p>AI 答不上来的问题会汇总到这里；入库前已经自动脱敏。</p>
+    <div class="login-err" id="lg-err"></div>
+    <label class="field"><span>后台令牌（ADMIN_TOKEN）</span><input id="lg-token" type="password" placeholder="粘贴 ADMIN_TOKEN" autocomplete="current-password"></label>
+    <button class="btn primary" id="lg-btn" style="width:100%;justify-content:center;padding:10px">进入</button>
+  </div>
+</div>
+
+<div class="wrap" id="app" style="display:none">
+  <header class="top">
+    <h1>知识库缺口</h1>
+    <span class="sub" id="head-sub">AI 说「没把握」的问题，都在这儿</span>
+    <span class="grow"></span>
+    <button class="btn ghost" id="btn-refresh">刷新</button>
+    <button class="btn ghost" id="btn-logout">退出</button>
+  </header>
+
+  <div class="note">
+    判定看这一轮回答：AI 说了「没把握 / 不确定 / 库里没写」或标了内部标记就会记一条。
+    入库前会自动抹掉 QQ / 手机 / 邮箱 / 链接 / 密钥 / IP 等；同一个问题重复问只加次数。
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-status="open">未处理 <span class="n" id="n-open"></span></button>
+    <button class="tab" data-status="resolved">已处理 <span class="n" id="n-resolved"></span></button>
+    <button class="tab" data-status="ignored">已忽略 <span class="n" id="n-ignored"></span></button>
+    <button class="tab" data-status="all">全部 <span class="n" id="n-all"></span></button>
+  </div>
+
+  <div class="toolbar">
+    <input id="q" placeholder="搜问题 / 回答内容">
+    <span class="muted" id="count-label"></span>
+  </div>
+
+  <div id="list"></div>
+  <footer>数据保存在服务端 data/ 目录 · 缺口默认保留 120 天</footer>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let STATUS = 'open';
+let ITEMS = [];
+let timer = 0;
+
+function toast(msg) {
+  const el = $('#toast'); el.textContent = msg; el.classList.add('on');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2200);
+}
+function fmt(iso) {
+  const d = new Date(iso); if (isNaN(d)) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  const now = new Date();
+  const hm = p(d.getHours()) + ':' + p(d.getMinutes());
+  if (d.toDateString() === now.toDateString()) return '今天 ' + hm;
+  const y = new Date(now.getTime() - 86400000);
+  if (d.toDateString() === y.toDateString()) return '昨天 ' + hm;
+  return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + hm;
+}
+
+async function api(p, opt = {}) {
+  const r = await fetch(p, {
+    credentials: 'same-origin', cache: 'no-store', ...opt,
+    headers: { 'content-type': 'application/json', ...(opt.headers || {}) },
+  });
+  let j = null; try { j = await r.json(); } catch {}
+  if (r.status === 401) { showLogin('登录已过期，请重新登录'); throw new Error('需要登录'); }
+  if (!r.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+  return j || {};
+}
+
+function showLogin(msg) {
+  clearInterval(timer);
+  $('#app').style.display = 'none';
+  $('#login').style.display = 'flex';
+  if (msg) $('#lg-err').textContent = msg;
+}
+function showApp() {
+  $('#login').style.display = 'none';
+  $('#app').style.display = 'block';
+  clearInterval(timer);
+  timer = setInterval(() => { if (!document.hidden) load(false); }, 30000);
+}
+
+async function doLogin() {
+  const token = $('#lg-token').value.trim();
+  const err = $('#lg-err');
+  err.textContent = '';
+  if (!token) { err.textContent = '先填后台令牌'; return; }
+  $('#lg-btn').disabled = true;
+  try {
+    await api('/api/login', { method: 'POST', body: JSON.stringify({ token }) });
+    $('#lg-token').value = '';
+    showApp();
+    await load(true);
+  } catch (e) {
+    err.textContent = e.message || '登录失败';
+  } finally {
+    $('#lg-btn').disabled = false;
+  }
+}
+
+function card(it) {
+  const cls = it.state === 'open' ? '' : ' closed';
+  const acts = [];
+  if (it.state === 'open') {
+    acts.push('<button class="btn primary" data-act="resolved" data-key="' + it.gkey + '">已处理</button>');
+    acts.push('<button class="btn ghost" data-act="ignored" data-key="' + it.gkey + '">忽略</button>');
+  } else {
+    acts.push('<button class="btn ghost" data-act="open" data-key="' + it.gkey + '">重新打开</button>');
+  }
+  acts.push('<button class="btn ghost" data-copy="' + esc(it.q) + '">复制问题</button>');
+  return '<div class="card' + cls + '">' +
+    '<div class="q">' + esc(it.q || '（客户发来一张截图，AI 没把握）') + '</div>' +
+    '<div class="meta">' +
+      '<span class="pill ' + it.state + '">' + (it.state === 'open' ? '待处理' : it.state === 'resolved' ? '已处理' : '已忽略') + '</span>' +
+      '<span>问 <b>' + it.count + '</b> 次</span>' +
+      '<span>最近 ' + fmt(it.lastAt) + '</span>' +
+      '<span>匹配分 <b>' + (Number(it.score) || 0) + '</b></span>' +
+      (it.source ? '<span>来源 ' + esc(it.source) + '</span>' : '') +
+      (it.note ? '<span>备注：' + esc(it.note) + '</span>' : '') +
+    '</div>' +
+    (it.answer ? '<details><summary>看 AI 当时怎么答的</summary><div class="answer">' + esc(it.answer) + '</div></details>' : '') +
+    '<div class="acts">' + acts.join('') + '</div>' +
+  '</div>';
+}
+
+function render() {
+  const kw = $('#q').value.trim().toLowerCase();
+  const list = ITEMS.filter((it) => (STATUS === 'all' || it.state === STATUS))
+    .filter((it) => !kw || ((it.q || '') + ' ' + (it.answer || '')).toLowerCase().includes(kw));
+  $('#count-label').textContent = list.length + ' 条' + (kw ? '（筛选后）' : '');
+  $('#list').innerHTML = list.length
+    ? list.map(card).join('')
+    : '<div class="empty"><b>✓</b>这里没有' + (STATUS === 'open' ? '待处理的缺口' : '记录') + '</div>';
+}
+
+async function load(showToast) {
+  try {
+    const j = await api('/api/gaps?status=all&days=120');
+    ITEMS = j.items || [];
+    const n = (s) => ITEMS.filter((it) => it.state === s).length;
+    const open = n('open');
+    $('#n-open').textContent = open ? ' ' + open : '';
+    $('#n-resolved').textContent = n('resolved') ? ' ' + n('resolved') : '';
+    $('#n-ignored').textContent = n('ignored') ? ' ' + n('ignored') : '';
+    $('#n-all').textContent = ITEMS.length ? ' ' + ITEMS.length : '';
+    render();
+    if (showToast) toast('已更新');
+  } catch (e) {
+    if (e.message !== '需要登录') toast(e.message || '加载失败');
+  }
+}
+
+async function setState(gkey, status) {
+  try {
+    const j = await api('/api/gaps/state', { method: 'POST', body: JSON.stringify({ gkey, status }) });
+    toast(status === 'resolved' ? '已标记处理' : status === 'ignored' ? '已忽略' : '已重新打开');
+    $('#n-open').textContent = j.open ? ' ' + j.open : '';
+    await load(false);
+  } catch (e) { toast(e.message || '操作失败'); }
+}
+
+$('#lg-btn').addEventListener('click', doLogin);
+$('#lg-token').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+$('#btn-refresh').addEventListener('click', () => load(true));
+$('#btn-logout').addEventListener('click', async () => {
+  try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch {}
+  showLogin('');
+});
+$('#q').addEventListener('input', render);
+$('#tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  STATUS = b.dataset.status;
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
+  load(false);
+});
+$('#list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (b) { setState(b.dataset.key, b.dataset.act); return; }
+  const c = e.target.closest('[data-copy]');
+  if (c) {
+    const s = c.dataset.copy;
+    (navigator.clipboard ? navigator.clipboard.writeText(s) : Promise.reject()).then(
+      () => toast('已复制'), () => { try { prompt('复制问题：', s); } catch (_) {} }
+    );
+  }
+});
+
+(async () => {
+  try {
+    const j = await api('/api/session');
+    if (j.admin) { showApp(); await load(false); } else { showLogin(''); }
+  } catch (e) { showLogin(''); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>测试台 · 示例AI 智能客服</title>
+<style>
+  :root{
+    --bg:#eef0f5; --panel:#fff; --ink:#14161a; --sub:#6b7280; --line:#e2e5ee;
+    --brand:#4f5bd5; --ok:#0f9d58; --warn:#b45309; --bad:#d93b30; --soft:#f5f6fa;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  #wrap{display:grid;grid-template-columns:236px 1fr;grid-template-rows:52px 1fr;height:100dvh}
+
+  /* 顶栏 */
+  header{
+    grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 16px;
+    background:#fff;border-bottom:1px solid var(--line);
+  }
+  header .brand{font-weight:700;letter-spacing:.2px}
+  header .badge{font-size:11.5px;color:var(--sub);background:var(--soft);border:1px solid var(--line);padding:3px 8px;border-radius:999px}
+  header .spacer{flex:1}
+  header .stat{font-size:12px;color:var(--sub);white-space:nowrap}
+  header .stat b{color:var(--ink)}
+  .btn{
+    font:inherit;font-size:12.5px;padding:6px 12px;border-radius:8px;cursor:pointer;
+    border:1px solid var(--line);background:#fff;color:var(--ink);
+  }
+  .btn:hover{background:var(--soft)}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.primary:hover{filter:brightness(1.06)}
+
+  /* 侧栏 */
+  aside{background:#fff;border-right:1px solid var(--line);overflow-y:auto;padding:10px}
+  aside h3{
+    font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);
+    margin:14px 6px 6px;font-weight:600;
+  }
+  aside h3:first-child{margin-top:4px}
+  aside button{
+    display:block;width:100%;text-align:left;font:inherit;font-size:12.5px;
+    padding:7px 9px;margin-bottom:4px;border-radius:8px;cursor:pointer;
+    border:1px solid transparent;background:var(--soft);color:var(--ink);line-height:1.35;
+  }
+  aside button:hover{border-color:#c9cee6;background:#eef1fd}
+
+  /* 主区 */
+  main{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+  #chat{flex:1;overflow-y:auto;padding:18px 20px 8px}
+  .row{margin-bottom:16px;max-width:860px}
+  .row.me{margin-left:auto}
+  .who{font-size:11px;color:var(--sub);margin-bottom:4px;display:flex;gap:8px;align-items:center}
+  .bubble{padding:10px 13px;border-radius:12px;white-space:pre-wrap;word-break:break-word}
+  .row.bot .bubble{background:#fff;border:1px solid var(--line)}
+  .row.me .bubble{background:#e8ebff;border:1px solid #d3d9ff}
+  .bubble strong{font-weight:600}
+  .bubble code{background:rgba(0,0,0,.06);padding:1px 5px;border-radius:4px;font-size:.92em}
+  .meta{font-size:11px;color:var(--sub);margin-top:5px;display:flex;gap:12px;flex-wrap:wrap}
+  .meta .t{color:var(--ok)}
+  .meta .t.slow{color:var(--warn)}
+  .caret::after{content:"▍";animation:blink 1s steps(2) infinite;color:var(--brand)}
+  @keyframes blink{50%{opacity:0}}
+
+  /* 输入区 */
+  footer{background:#fff;border-top:1px solid var(--line);padding:10px 12px}
+  #preview{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  #preview[hidden]{display:none}
+  #preview img{height:44px;width:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+  #preview span{font-size:12px;color:var(--sub);flex:1}
+  .composer{display:flex;align-items:flex-end;gap:8px}
+  #input{
+    flex:1;resize:none;min-height:40px;max-height:130px;padding:10px 12px;
+    border:1px solid var(--line);border-radius:10px;font:inherit;outline:none;background:#fbfbfd;
+  }
+  #input:focus{border-color:#c2c9f0;background:#fff}
+  #send{height:40px}
+  .hint{font-size:11px;color:var(--sub);margin-top:6px}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <span class="brand">示例AI 智能客服 · 测试台</span>
+    <span class="badge" id="model">—</span>
+    <span class="spacer"></span>
+    <span class="stat" id="stat">今日 — / 限 —</span>
+    <button class="btn" id="export" type="button">导出对话</button>
+    <button class="btn" id="clear" type="button">清空</button>
+  </header>
+
+  <aside id="cases"></aside>
+
+  <main>
+    <div id="chat"></div>
+    <footer>
+      <div id="preview" hidden>
+        <img id="previewImg" alt="待发送的截图" />
+        <span>这张图会一起发过去</span>
+        <button class="btn" type="button" id="clearImg">移除</button>
+      </div>
+      <div class="composer">
+        <button class="btn" type="button" id="attach">📷 发图</button>
+        <textarea id="input" rows="1" placeholder="输入问题，Enter 发送｜截图可直接 Ctrl+V 粘贴"></textarea>
+        <button class="btn primary" id="send" type="button">发送</button>
+      </div>
+      <div class="hint">截图直接 <b>Ctrl+V</b> 粘进来就行，也可以把图片拖到页面上。左侧按钮点了就直接发出去。</div>
+    </footer>
+    <input type="file" id="file" accept="image/*" hidden />
+  </main>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const chat = $('#chat'), input = $('#input'), sendBtn = $('#send');
+
+/* ---------- 测试用例 ---------- */
+const CASES = [
+  ['开场三选一', [
+    '我第一次来，想了解一下',
+    '我已经买了，有一些问题',
+    '我很早以前就买了，但是我现在又重新开始用',
+  ]],
+  ['基础', [
+    '多少钱',
+    '我 PS 2023 能用吗',
+    '我 PS 2025 能用吗',
+    '装好了但找不到面板',
+  ]],
+  ['端口 / 算力', [
+    '体验卡能干什么',
+    '本地包值不值得买',
+    '我 4060 8G 能跑本地包吗',
+    '断网能用吗',
+    '云平台乙怎么接到插件上',
+    '这几个模块有什么区别',
+  ]],
+  ['故障', [
+    '装不上，双击没反应',
+    '算力模式提示图片下载失败',
+    '云平台甲开不了机',
+    '面板是空白、按钮发灰',
+    '上传图片报错',
+    '注册了但绑定不上',
+  ]],
+  ['决策 / 红线', [
+    '能不能便宜点',
+    '能不能保证出图效果',
+    '能退款吗',
+    'XX 插件是不是比你们好',
+  ]],
+];
+
+const casesEl = $('#cases');
+for (const [group, list] of CASES) {
+  const h = document.createElement('h3');
+  h.textContent = group;
+  casesEl.appendChild(h);
+  for (const q of list) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = q;
+    b.onclick = () => { input.value = q; autoGrow(); send(); };
+    casesEl.appendChild(b);
+  }
+}
+
+/* ---------- 状态 ---------- */
+const SESSION = (globalThis.crypto?.randomUUID?.() || ('lab' + Date.now()));
+let history = [];      // [{role, content}]
+let pendingImage = null;
+let busy = false;
+let turnNo = 0;
+
+function md(text) {
+  let s = String(text)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => {
+    if (!/^\/shots\/(?!.*\.\.)[\w.\-\/]+$/.test(src) && !/^https:\/\//.test(src)) return '';
+    return `<img src="${src}" alt="${alt.replace(/"/g, '')}" loading="lazy">`;
+  });
+  return s
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
+function addRow(role, html, metaHtml) {
+  const row = document.createElement('div');
+  row.className = 'row ' + (role === 'user' ? 'me' : 'bot');
+  const who = document.createElement('div');
+  who.className = 'who';
+  who.textContent = role === 'user' ? '我' : 'AI';
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  b.innerHTML = html;
+  row.appendChild(who);
+  row.appendChild(b);
+  if (metaHtml !== undefined) {
+    const m = document.createElement('div');
+    m.className = 'meta';
+    m.innerHTML = metaHtml;
+    row.appendChild(m);
+  }
+  chat.appendChild(row);
+  chat.scrollTop = chat.scrollHeight;
+  return b;
+}
+
+function scroll() { chat.scrollTop = chat.scrollHeight; }
+
+function autoGrow() {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 130) + 'px';
+}
+input.addEventListener('input', autoGrow);
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+});
+
+/* ---------- 图片 ---------- */
+$('#attach').onclick = () => $('#file').click();
+$('#file').onchange = async () => {
+  const f = $('#file').files?.[0]; if (!f) return;
+  try {
+    pendingImage = await shrink(f);
+    $('#previewImg').src = pendingImage;
+    $('#preview').hidden = false;
+  } catch (e) {
+    alert(e.message || '这张图读不了，换一张');
+  }
+  $('#file').value = '';
+};
+$('#clearImg').onclick = () => { pendingImage = null; $('#preview').hidden = true; };
+
+/* 直接粘贴截图（Ctrl+V）、拖拽图片 */
+async function takeImageFile(file) {
+  if (!file) return;
+  try {
+    pendingImage = await shrink(file);
+    $('#previewImg').src = pendingImage;
+    $('#preview').hidden = false;
+  } catch (e) {
+    alert(e.message || '这张图读不了，换一张');
+  }
+}
+
+document.addEventListener('paste', (e) => {
+  const items = e.clipboardData?.items || [];
+  for (const it of items) {
+    if (it.type && it.type.startsWith('image/')) {
+      const f = it.getAsFile();
+      if (f) { e.preventDefault(); takeImageFile(f); return; }
+    }
+  }
+  // 粘贴的是文字就交给浏览器默认行为
+});
+
+document.addEventListener('dragover', (e) => { e.preventDefault(); });
+document.addEventListener('drop', (e) => {
+  const f = e.dataTransfer?.files?.[0];
+  if (f && f.type.startsWith('image/')) { e.preventDefault(); takeImageFile(f); }
+});
+
+
+// 原图超过 5MB 直接不收；压到长边 1400px、并且不超过 1MB（2026-12-04 老板要求）
+const IMG_MAX_BYTES = 5 * 1024 * 1024;   // 原图上限 5MB
+const IMG_OUT_MAX_BYTES = 1024 * 1024;   // 压完发出去的图 ≤ 1MB
+function shrink(file) {
+  return new Promise((resolve, reject) => {
+    if (file && file.size > IMG_MAX_BYTES) { reject(new Error('图片不能超过 5MB，换一张或先裁一下再发')); return; }
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      const draw = (max) => {
+        let { width: w, height: h } = img;
+        const s = Math.min(1, max / Math.max(w, h));
+        w = Math.max(1, Math.round(w * s)); h = Math.max(1, Math.round(h * s));
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      };
+      // 先按老参数压；还超过 1MB 就逐档降质量、再缩长边（字要看得清，长边不低于 1000）
+      const steps = [[1400, 0.86], [1400, 0.75], [1400, 0.65], [1200, 0.65], [1000, 0.6]];
+      let out = '';
+      for (const [max, q] of steps) {
+        draw(max);
+        out = cv.toDataURL('image/jpeg', q);
+        // data URL 里 base64 每 4 个字符 ≈ 3 字节
+        if (Math.ceil((out.length - out.indexOf(',') - 1) * 3 / 4) <= IMG_OUT_MAX_BYTES) break;
+      }
+      URL.revokeObjectURL(url);
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('读不了这张图')); };
+    img.src = url;
+  });
+}
+
+/* ---------- 发送 ---------- */
+async function send() {
+  if (busy) return;
+  const text = input.value.trim();
+  if (!text && !pendingImage) return;
+
+  let content;
+  const shown = [];
+  if (pendingImage) {
+    content = [];
+    if (text) content.push({ type: 'text', text });
+    content.push({ type: 'image_url', image_url: { url: pendingImage, detail: 'high' } });
+    shown.push(`<img src="${pendingImage}" style="max-width:220px;border-radius:8px">`);
+    if (text) shown.unshift(md(text));
+  } else {
+    content = text;
+    shown.push(md(text));
+  }
+
+  turnNo++;
+  addRow('user', shown.join(''));
+  history.push({ role: 'user', content });
+  input.value = ''; autoGrow();
+  pendingImage = null; $('#preview').hidden = true;
+
+  busy = true; sendBtn.disabled = true; sendBtn.textContent = '…';
+  const bubble = addRow('assistant', '<span class="caret"></span>');
+
+  const t0 = performance.now();
+  let tFirst = 0, acc = '';
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history, session: SESSION }),
+    });
+    if (!res.ok) {
+      let msg = 'HTTP ' + res.status;
+      try { const j = await res.json(); if (j.error) msg = j.error; } catch {}
+      throw new Error(msg);
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+        const line = chunk.split('\n').find((l) => l.startsWith('data:'));
+        if (!line) continue;
+        const d = line.slice(5).trim();
+        if (d === '[DONE]') continue;
+        try {
+          const j = JSON.parse(d);
+          if (j.delta) {
+            if (!tFirst) tFirst = performance.now() - t0;
+            acc += j.delta;
+            bubble.innerHTML = md(acc);
+            scroll();
+          }
+        } catch {}
+      }
+    }
+    const total = performance.now() - t0;
+    if (!acc) bubble.innerHTML = '<span style="color:#6b7280">（空回复）</span>';
+    else history.push({ role: 'assistant', content: acc });
+    bubble.parentElement.appendChild(metaEl(tFirst, total, acc.length));
+  } catch (e) {
+    bubble.innerHTML = md('请求失败：' + e.message);
+    bubble.parentElement.appendChild(metaEl(0, performance.now() - t0, 0, e.message));
+  } finally {
+    bubble.querySelector?.('.caret')?.remove();
+    busy = false; sendBtn.disabled = false; sendBtn.textContent = '发送';
+    input.focus();
+    refreshStat();
+  }
+}
+
+function metaEl(tFirst, total, chars, err) {
+  const m = document.createElement('div');
+  m.className = 'meta';
+  const first = tFirst ? (tFirst / 1000).toFixed(2) + 's' : '—';
+  const cls = tFirst && tFirst > 2000 ? 't slow' : 't';
+  m.innerHTML =
+    `<span>首字 <b class="${cls}">${first}</b></span>` +
+    `<span>总耗时 <b>${(total / 1000).toFixed(2)}s</b></span>` +
+    `<span>字数 <b>${chars}</b></span>` +
+    (err ? `<span style="color:var(--bad)">${err}</span>` : '');
+  return m;
+}
+
+$('#send').onclick = send;
+
+/* ---------- 统计 ---------- */
+async function refreshStat() {
+  try {
+    const h = await (await fetch('/api/health')).json();
+    $('#model').textContent = h.model + ' · KB ' + h.kb + ' 字符';
+    $('#stat').innerHTML =
+      `今日 <b>${h.today.chats}</b>/<b>${h.today.limit}</b> 条　` +
+      `输入 <b>${h.tokens.prompt}</b>（缓存 <b>${h.tokens.cacheHit}</b>）　` +
+      `输出 <b>${h.tokens.completion}</b>`;
+  } catch {
+    $('#stat').textContent = '统计不可用（服务没起来？）';
+  }
+}
+refreshStat();
+setInterval(refreshStat, 8000);
+
+/* ---------- 清空 / 导出 ---------- */
+$('#clear').onclick = () => {
+  if (history.length && !confirm('清空当前对话？（不影响服务端统计）')) return;
+  history = []; turnNo = 0; chat.innerHTML = '';
+};
+
+$('#export').onclick = () => {
+  if (!history.length) return alert('还没有对话');
+  const lines = ['# 示例AI 智能客服 · 测试对话记录', '', '导出时间：' + new Date().toLocaleString('zh-CN'), ''];
+  for (const m of history) {
+    const who = m.role === 'user' ? '**我**' : '**AI**';
+    let text;
+    if (Array.isArray(m.content)) {
+      const t = m.content.filter((c) => c.type === 'text').map((c) => c.text).join(' ');
+      const img = m.content.some((c) => c.type === 'image_url') ? '（附带一张截图）' : '';
+      text = (t || '') + img;
+    } else text = m.content;
+    lines.push(who + '：' + text, '');
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '测试对话-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '') + '.md';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+addRow('assistant', md('测试台已就绪。左边点问题就直接发，也可以自己打字或发截图。\n\n每条回复下面会显示首字延迟、总耗时和字数。'));
+</script>
+</body>
+</html>

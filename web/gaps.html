@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>知识库缺口 · 示例AI 客服</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#14161a;--dim:#6b7280;--line:#e6e8f0;--accent:#5b6cff;--danger:#dc2626;--ok:#16a34a;--warn:#d97706}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+button,input,a{font:inherit}
+.wrap{max-width:880px;margin:0 auto;padding:16px 14px 60px}
+header.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 2px 14px}
+header.top h1{font-size:19px;margin:0}
+header.top .sub{color:var(--dim);font-size:12px}
+.grow{flex:1}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:6px 12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+.btn:hover{border-color:#c9cede}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--danger);border-color:#f3c6c6}
+.btn:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs .tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;color:var(--dim)}
+.tabs .tab.on{background:#eef0ff;border-color:#c9d0ff;color:#3c4bd6;font-weight:600}
+.tabs .tab .n{font-size:11px;margin-left:2px}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.toolbar input{flex:1;min-width:180px;border:1px solid var(--line);border-radius:9px;padding:8px 12px;background:#fff;outline:none}
+.toolbar input:focus{border-color:#b9c1ec}
+.note{background:#eef0ff;border:1px solid #dfe3ff;color:#3c4bd6;border-radius:10px;padding:9px 13px;font-size:12.5px;margin-bottom:14px}
+.note a{color:#3c4bd6}
+.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(20,22,26,.03)}
+.card.closed{opacity:.72}
+.q{font-size:15px;font-weight:600;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.meta{color:var(--dim);font-size:12px;margin-top:7px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.meta b{color:var(--ink);font-weight:600}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;border:1px solid var(--line);color:var(--dim)}
+.pill.open{border-color:#f3c6c6;color:var(--danger);background:#fff5f5}
+.pill.resolved{border-color:#bbf7d0;color:var(--ok);background:#f0fdf4}
+.pill.ignored{border-color:#e5e7eb;color:var(--dim);background:#f9fafb}
+.answer{margin-top:9px;border-top:1px dashed var(--line);padding-top:9px;color:#3f4552;font-size:13px;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow:auto}
+/* 录入正确答案：只存知识库，不发给用户 */
+.fix{margin-top:11px;padding:10px 12px;border:1px dashed #c9d0ff;border-radius:10px;background:#f8f9ff}
+.fix-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin-bottom:6px}
+.fix-head b{color:var(--ink);font-size:12.5px}
+.fix-input{width:100%;min-height:74px;resize:vertical;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;font-size:13px;line-height:1.6;background:#fff;outline:none}
+.fix-input:focus{border-color:#b9c1ec}
+.fix-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:7px}
+.fix-hint{font-size:11.5px;color:#9aa1ad}
+.pill.pending{border-color:#fde68a;color:#b45309;background:#fffbeb}
+.pill.imported{border-color:#bbf7d0;color:var(--ok);background:#f0fdf4}
+.pill.none{border-color:#e5e7eb;color:var(--dim);background:#f9fafb}
+details summary{cursor:pointer;color:var(--dim);font-size:12.5px;margin-top:8px;outline:none}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.empty{text-align:center;color:var(--dim);padding:48px 10px;background:#fff;border:1px dashed var(--line);border-radius:13px}
+.empty b{display:block;font-size:30px;margin-bottom:6px}
+#toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);background:#14161a;color:#fff;padding:9px 16px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99}
+#toast.on{opacity:1}
+/* 登录 */
+#login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.login-box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px 24px;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(20,22,26,.08)}
+.login-box h2{margin:0 0 4px;font-size:18px}
+.login-box p{margin:0 0 18px;color:var(--dim);font-size:12.5px}
+.field{display:block;margin-bottom:12px}
+.field span{display:block;font-size:12px;color:var(--dim);margin-bottom:5px}
+.field input{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 12px;outline:none}
+.field input:focus{border-color:#b9c1ec}
+.trust{display:flex;align-items:center;gap:7px;color:var(--dim);font-size:12.5px;margin:2px 0 14px}
+.login-err{color:var(--danger);font-size:12.5px;min-height:18px;margin-bottom:6px}
+.muted{color:var(--dim)}
+footer{color:#9aa1ad;font-size:12px;text-align:center;margin-top:26px}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="login-box">
+    <h2>知识库缺口</h2>
+    <p>AI 答不上来的客户问题会自动汇到这里。密码 + 动态码（双击 <b>动态码.bat</b>）。</p>
+    <div class="login-err" id="lg-err"></div>
+    <label class="field"><span>密码</span><input id="lg-pwd" type="password" placeholder="ADMIN_PASSWORD" autocomplete="current-password"></label>
+    <label class="field"><span>动态码</span><input id="lg-totp" type="text" inputmode="numeric" maxlength="6" placeholder="6 位数字"></label>
+    <label class="trust"><input id="lg-trust" type="checkbox" checked>永久记住这台设备</label>
+    <button class="btn primary" id="lg-btn" style="width:100%;justify-content:center;padding:10px">进入</button>
+  </div>
+</div>
+
+<div class="wrap" id="app" style="display:none">
+  <header class="top">
+    <h1>知识库缺口</h1>
+    <span class="sub" id="head-sub">AI 说「没把握」的问题，都在这儿</span>
+    <span class="grow"></span>
+    <a class="btn ghost" href="/workbench.html" target="_blank">去工作台</a>
+    <button class="btn ghost" id="btn-refresh">刷新</button>
+  </header>
+
+  <div class="note">
+    判定看这轮回答：AI 说了「没把握 / 不确定 / 库里没写」就会记一条。同一个问题重复问只加次数。
+    处理完点「已处理」；要补知识库就改 <b>data/knowledge.md</b>，保存即生效。
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-status="open">未处理 <span class="n" id="n-open"></span></button>
+    <button class="tab" data-status="resolved">已处理 <span class="n" id="n-resolved"></span></button>
+    <button class="tab" data-status="ignored">已忽略 <span class="n" id="n-ignored"></span></button>
+    <button class="tab" data-status="pending">待入库 <span class="n" id="n-pending"></span></button>
+    <button class="tab" data-status="all">全部 <span class="n" id="n-all"></span></button>
+  </div>
+
+  <div class="toolbar">
+    <input id="q" placeholder="搜问题 / 回答内容">
+    <span class="muted" id="count-label"></span>
+  </div>
+
+  <div id="list"></div>
+  <footer>只给客服自己看 · 数据在 logs/kb-gaps.jsonl，最多留 120 天</footer>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let STATUS = 'open';
+let ITEMS = [];
+let timer = 0;
+
+function toast(msg) {
+  const el = $('#toast'); el.textContent = msg; el.classList.add('on');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2200);
+}
+function fmt(iso) {
+  const d = new Date(iso); if (isNaN(d)) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  const now = new Date();
+  const hm = p(d.getHours()) + ':' + p(d.getMinutes());
+  if (d.toDateString() === now.toDateString()) return '今天 ' + hm;
+  const y = new Date(now.getTime() - 86400000);
+  if (d.toDateString() === y.toDateString()) return '昨天 ' + hm;
+  return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + hm;
+}
+async function api(p, opt = {}) {
+  const r = await fetch(p, {
+    credentials: 'same-origin', cache: 'no-store', ...opt,
+    headers: { 'content-type': 'application/json', ...(opt.headers || {}) },
+  });
+  let j = null; try { j = await r.json(); } catch {}
+  if (r.status === 401) { showLogin('登录已过期，请重新登录'); throw new Error('需要登录'); }
+  if (!r.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+  return j || {};
+}
+function showLogin(msg) {
+  clearInterval(timer);
+  $('#app').style.display = 'none';
+  $('#login').style.display = 'flex';
+  if (msg) { const e = $('#lg-err'); e.textContent = msg; }
+}
+function showApp() {
+  $('#login').style.display = 'none';
+  $('#app').style.display = 'block';
+  clearInterval(timer);
+  timer = setInterval(() => { if (!document.hidden) load(false); }, 30000);
+}
+
+async function doLogin() {
+  const pw = $('#lg-pwd').value.trim();
+  const code = $('#lg-totp').value.trim();
+  const err = $('#lg-err');
+  err.textContent = '';
+  if (!pw) { err.textContent = '先填密码'; return; }
+  if (!/^\d{6}$/.test(code)) { err.textContent = '动态码是 6 位数字（动态码.bat）'; return; }
+  $('#lg-btn').disabled = true;
+  try {
+    await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: pw, code, trust: $('#lg-trust').checked }) });
+    showApp();
+    await load(true);
+  } catch (e) {
+    err.textContent = e.message || '登录失败';
+  } finally {
+    $('#lg-btn').disabled = false;
+  }
+}
+
+function card(it) {
+  const cls = it.state === 'open' ? '' : ' closed';
+  const sid = it.sid ? String(it.sid).slice(0, 8) : '—';
+  const acts = [];
+  if (it.state === 'open') {
+    acts.push('<button class="btn primary" data-act="resolved" data-key="' + it.gkey + '">已处理</button>');
+    acts.push('<button class="btn ghost" data-act="ignored" data-key="' + it.gkey + '">忽略</button>');
+  } else {
+    acts.push('<button class="btn ghost" data-act="open" data-key="' + it.gkey + '">重新打开</button>');
+  }
+  acts.push('<a class="btn ghost" href="/workbench.html?q=' + encodeURIComponent(it.q || '') + '" target="_blank">去工作台回复</a>');
+  acts.push('<button class="btn ghost" data-copy="' + esc(it.q) + '">复制问题</button>');
+  // 录入正确答案：只存知识库（待入库），绝不发给用户
+  const ks = it.kbAnswerState || '';
+  const fix = '<div class="fix">' +
+    '<div class="fix-head"><b>录入正确答案</b><span>只存知识库，不发给用户</span>' +
+      '<span class="pill ' + esc(ks || 'none') + '">' + (ks === 'pending' ? '待入库' : ks === 'imported' ? '已入库' : '未录入') + '</span>' +
+      (it.kbAnswerAt ? '<span>' + fmt(it.kbAnswerAt) + '</span>' : '') + '</div>' +
+    '<textarea class="fix-input" data-input="' + esc(it.gkey) + '" rows="3" maxlength="2000" placeholder="把正确答案写在这里…">' + esc(it.kbAnswer || '') + '</textarea>' +
+    '<div class="fix-acts"><button class="btn primary" data-save="' + esc(it.gkey) + '">保存为待入库</button>' +
+      '<span class="fix-hint">保存后只进「待入库」，由知识库更新流程写进 knowledge.md；不会发给用户。</span></div></div>';
+  return '<div class="card' + cls + '">' +
+    '<div class="q">' + esc(it.q || '（客户发来一张截图，AI 没把握）') + '</div>' +
+    '<div class="meta">' +
+      '<span class="pill ' + it.state + '">' + (it.state === 'open' ? '待处理' : it.state === 'resolved' ? '已处理' : '已忽略') + '</span>' +
+      '<span>问 <b>' + it.count + '</b> 次</span>' +
+      '<span>最近 ' + fmt(it.lastAt) + '</span>' +
+      '<span>知识库最高匹配 <b>' + (Number(it.score) || 0) + '</b></span>' +
+      '<span>会话 ' + esc(sid) + '</span>' +
+      (it.note ? '<span>备注：' + esc(it.note) + '</span>' : '') +
+    '</div>' +
+    (it.answer ? '<details><summary>看 AI 当时怎么答的</summary><div class="answer">' + esc(it.answer) + '</div></details>' : '') +
+    fix +
+    '<div class="acts">' + acts.join('') + '</div>' +
+  '</div>';
+}
+
+function render() {
+  const kw = $('#q').value.trim().toLowerCase();
+  const list = ITEMS.filter((it) => (STATUS === 'pending' ? it.kbAnswerState === 'pending' : (STATUS === 'all' || it.state === STATUS)))
+    .filter((it) => !kw || ((it.q || '') + ' ' + (it.answer || '') + ' ' + (it.kbAnswer || '')).toLowerCase().includes(kw));
+  $('#count-label').textContent = list.length + ' 条' + (kw ? '（筛选后）' : '');
+  $('#list').innerHTML = list.length
+    ? list.map(card).join('')
+    : '<div class="empty"><b>✓</b>这里没有' + (STATUS === 'open' ? '待处理的知识库缺口' : STATUS === 'pending' ? '待入库的答案' : '记录') + '</div>';
+}
+
+async function load(showToast) {
+  try {
+    const j = await api('/api/admin/gaps?status=all&days=120');
+    ITEMS = j.items || [];
+    const n = (s) => ITEMS.filter((it) => it.state === s).length;
+    const open = n('open');
+    $('#n-open').textContent = open ? ' ' + open : '';
+    $('#n-resolved').textContent = n('resolved') ? ' ' + n('resolved') : '';
+    $('#n-ignored').textContent = n('ignored') ? ' ' + n('ignored') : '';
+    $('#n-pending').textContent = ITEMS.filter((it) => it.kbAnswerState === 'pending').length ? ' ' + ITEMS.filter((it) => it.kbAnswerState === 'pending').length : '';
+    $('#n-all').textContent = ITEMS.length ? ' ' + ITEMS.length : '';
+    render();
+    if (showToast) toast('已更新');
+  } catch (e) {
+    if (e.message !== '需要登录') toast(e.message || '加载失败');
+  }
+}
+
+async function setState(gkey, status) {
+  try {
+    const j = await api('/api/admin/gaps/state', { method: 'POST', body: JSON.stringify({ gkey, status }) });
+    toast(status === 'resolved' ? '已标记处理' : status === 'ignored' ? '已忽略' : '已重新打开');
+    $('#n-open').textContent = j.open ? ' ' + j.open : '';
+    await load(false);
+  } catch (e) { toast(e.message || '操作失败'); }
+}
+
+/** 录入正确答案：只存成「待入库」给知识库更新用，不发给用户（不碰会话、不发消息） */
+async function saveAnswer(gkey) {
+  const box = document.querySelector('#list [data-input="' + gkey + '"]');
+  const a = box ? box.value.trim() : '';
+  if (!a) { toast('先写答案再保存'); return; }
+  if (a.length > 2000) { toast('答案太长了（最多 2000 字）'); return; }
+  try {
+    await api('/api/admin/gap-answer', { method: 'POST', body: JSON.stringify({ gkey, a }) });
+    toast('已保存待入库，没有发给用户');
+    await load(false);
+  } catch (e) { toast(e.message || '保存失败'); }
+}
+
+$('#lg-btn').addEventListener('click', doLogin);
+$('#lg-totp').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+$('#lg-pwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#lg-totp').focus(); });
+$('#btn-refresh').addEventListener('click', () => load(true));
+$('#q').addEventListener('input', render);
+$('#tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  STATUS = b.dataset.status;
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
+  load(false);
+});
+$('#list').addEventListener('click', (e) => {
+  const sv = e.target.closest('[data-save]');
+  if (sv) { saveAnswer(sv.dataset.save); return; }
+  const b = e.target.closest('[data-act]');
+  if (b) { setState(b.dataset.key, b.dataset.act); return; }
+  const c = e.target.closest('[data-copy]');
+  if (c) {
+    const s = c.dataset.copy;
+    (navigator.clipboard ? navigator.clipboard.writeText(s) : Promise.reject()).then(
+      () => toast('已复制'), () => { try { prompt('复制问题：', s); } catch (_) {} }
+    );
+  }
+});
+
+(async () => {
+  try {
+    const j = await api('/api/admin/session');
+    if (j.admin) { showApp(); await load(false); } else { showLogin(''); }
+  } catch (e) { showLogin(''); }
+})();
+</script>
+</body>
+</html>

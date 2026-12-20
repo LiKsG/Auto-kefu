@@ -1,0 +1,19 @@
+{
+  "name": "示例AI 客服工作台",
+  "short_name": "示例AI客服",
+  "description": "示例AI助手 客服后台 · 接待 / 客户库 / 线索",
+  "id": "/workbench.html",
+  "start_url": "/workbench.html",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#eef1f6",
+  "theme_color": "#2563eb",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
